@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Rolling context manager · vertical clip layout</title>
+<!-- 1080×1350 CSS px, captured at device scale 1. Open with ?media=1&sched=… -->
+<script>window.RCM_MEDIA = { zoom: 1.58, chartZoom: 1.7, chartH: 186, gridH: 72, barH: 32, tileH: 30, gap: 30 };</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="media.css">
+<script type="module" src="../assets/site.js"></script>
+<script type="module" src="media.js"></script>
+<style>
+  :root { --W: 1080px; --H: 1350px; --rail: 232px; --lab: 34px; }
+  .frame { display: flex; flex-direction: column; gap: 18px; padding: 26px 24px 20px; box-sizing: border-box; }
+  .frame > .card, .frame > .saves { position: relative; flex: none; }
+  .top { display: flex; justify-content: space-between; align-items: center; padding: 0 14px; }
+  .brand, .turn { position: static; }
+  .brand { font-size: 24px; }
+  .turn { font-size: 44px; }
+  h1 { position: static; padding: 0 14px; font-size: 62px; white-space: normal; line-height: 1.06; margin: -4px 0 6px; }
+  .anim { padding: 20px 16px 16px 22px; }
+  .saves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; height: 150px; }
+  .save { padding: 0 24px; }
+  .save b { font-size: 96px; }
+  .save span { font-size: 32px; }
+  .frame > .chartc { flex: 1; padding: 0 12px 0 6px; display: flex; align-items: center; }
+  .chartc .chartp { width: 100%; }
+  .toast { left: 50%; transform: translateX(-50%); bottom: 300px; white-space: nowrap; }
+  .toast b { font-size: 40px; }
+  .toast span { font-size: 26px; }
+  .foot { position: static; text-align: center; font-size: 24px; }
+  .endcard { left: 0; right: 0; top: 250px; bottom: 0; gap: 26px; }
+  .endcard .k { font-size: 34px; max-width: 900px; }
+  .endcard .nums { flex-direction: column; gap: 30px; align-items: center; }
+  .endcard .num b { font-size: 210px; }
+  .endcard .num span { font-size: 48px; }
+  .endcard .cap { font-size: 30px; margin-top: 16px; max-width: 900px; line-height: 1.35; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="top">
+  <div class="brand">
+    <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#f0efec"/><rect x="5" y="7" width="22" height="5" rx="2" fill="#d95926"/><rect x="10" y="15" width="10" height="5" rx="2" fill="#3987e5"/><rect x="5" y="15" width="3" height="5" rx="1" fill="#121211"/><circle cx="7" cy="25.5" r="1.7" fill="#9085e9"/><circle cx="12" cy="25.5" r="1.7" fill="#9085e9"/><circle cx="17" cy="25.5" r="1.7" fill="#9085e9"/></svg>
+    Rolling context manager · @infohata
+  </div>
+  <div class="turn"><small>turn</small><span id="tp">1</span> / 200</div>
+  </div>
+  <h1>Pin what matters. Evict the rest.<br><em>Never compact.</em></h1>
+
+  <div class="card anim">
+    <div class="rail">
+      <div class="lab" data-row="full">Full history</div>
+      <div class="lab" data-row="pinned">Pinned files</div>
+      <div class="lab" data-row="window">Rolling<br>window</div>
+      <div class="lab" data-row="history">Searchable<br>history</div>
+    </div>
+    <div class="panel lanes"><div class="viz" data-viz="full"></div></div>
+  </div>
+
+  <div class="saves">
+    <div class="card save tok"><b id="sv-tok">0%</b><span>input<br>tokens</span></div>
+    <div class="card save usd"><b id="sv-usd">0%</b><span>cost</span></div>
+  </div>
+  <div class="card chartc"><div class="panel chartp"><div class="viz" data-viz="full"></div></div></div>
+  <div class="foot">Rough model, not a benchmark · infohata.github.io/rolling-context-manager</div>
+
+  <div class="toast"><b></b><span></span></div>
+  <div class="endcard">
+    <div class="k">Full 200-turn agent session,<br>rolling window vs full history</div>
+    <div class="nums">
+      <div class="num tok"><b data-final="tok">−72%</b><span>input tokens</span></div>
+      <div class="num usd"><b data-final="usd">−54%</b><span>cost</span></div>
+    </div>
+    <div class="cap">Rough model, not a benchmark<br>infohata.github.io/rolling-context-manager</div>
+  </div>
+</div>
+</body>
+</html>
