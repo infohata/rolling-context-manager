@@ -25,6 +25,12 @@ const money = (x) => (x >= 100 ? `$${x.toFixed(0)}` : x >= 1 ? `$${x.toFixed(2)}
 const hashTurn = (i) => (Math.imul(i + 17, 2654435761) >>> 0);
 const now = () => performance.now() / 1000;
 
+// Media mode (?media=1): a zoomed, label-light rendering used for the share clips
+// and the link-preview image (see media/). Off by default; the site is unchanged.
+// Layout pages may tune it before this module loads via window.RCM_MEDIA.
+const MEDIA = (() => { try { return new URLSearchParams(location.search).get("media") === "1"; } catch { return false; } })();
+const MOPT = MEDIA ? { zoom: 1.7, chartZoom: 1.6, chartH: 140, gridH: 30, barH: 24, tileH: 26, gap: 14, ...(globalThis.RCM_MEDIA || {}) } : null;
+
 function el(tag, attrs = {}, ...kids) {
   const n = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) {
@@ -196,6 +202,7 @@ class LaneScene {
   constructor(canvas, player, { compact = false } = {}) {
     this.canvas = canvas; this.g = canvas.getContext("2d");
     this.player = player; this.compact = compact;
+    this.media = MEDIA && !compact; this.zoom = this.media ? MOPT.zoom : 1;
     this.flights = []; this.landings = [];
     this.badges = []; this.pops = []; this.fileFlights = [];
     this.tileX = new Map(); this.pins = null; this.lastDraw = now();
@@ -206,13 +213,22 @@ class LaneScene {
     if (!this.pins || this.pins.n !== n) this.pins = pinTimeline(n);
     return this.pins;
   }
-  resize(w) { this.w = w; this.setHeight(this.neededHeight()); }
+  resize(w) { this.w = w / this.zoom; this.setHeight(this.neededHeight()); }
   setHeight(h) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    const dpr = Math.min(window.devicePixelRatio || 1, 3), z = this.zoom;
     this.h = h;
-    this.canvas.style.height = `${h}px`;
-    this.canvas.width = Math.round(this.w * dpr); this.canvas.height = Math.round(h * dpr);
-    this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.canvas.style.height = `${h * z}px`;
+    this.canvas.width = Math.round(this.w * z * dpr); this.canvas.height = Math.round(h * z * dpr);
+    this.g.setTransform(dpr * z, 0, 0, dpr * z, 0, 0);
+    if (this.media) {
+      // lane centres in CSS px, for the layout page's HTML labels
+      const L = this.layout(), AG = this.archGeom(L);
+      this.canvas.dataset.rows = JSON.stringify({
+        full: (L.yA + L.barH / 2) * z, pinned: (L.yS + L.tileH / 2) * z, window: (L.yB + L.barH / 2) * z,
+        history: (L.yArch + AG.archH / 2) * z, height: h * z,
+      });
+      this.canvas.dispatchEvent(new CustomEvent("mediarows", { bubbles: true }));
+    }
   }
   /** The canvas height follows its content: the archive is sized to the session's dots. */
   neededHeight() {
@@ -224,7 +240,7 @@ class LaneScene {
     const p = this.player.sim.params;
     const maxDots = Math.max(1, Math.ceil((this.player.sim.scaleTokens - p.W) / p.t));
     const gw = L.bw - 24;
-    const maxGridH = this.compact ? 60 : L.bw < 500 ? 100 : 150;
+    const maxGridH = this.media ? MOPT.gridH : this.compact ? 60 : L.bw < 500 ? 100 : 150;
     let s = this.compact ? 13 : 16;
     let cols = Math.max(1, Math.floor(gw / s));
     while (Math.ceil(maxDots / cols) * s > maxGridH && s > 4) { s -= 0.25; cols = Math.max(1, Math.floor(gw / s)); }
@@ -238,7 +254,8 @@ class LaneScene {
       const longest = Math.max(0, ...[...this.pinPlan.byTurn.values()].map((l) => this.g.measureText(badgeText(l)).width));
       badgeRow = longest + 52 <= L.bw - 16 ? 32 : 42;
     }
-    return { maxDots, s, cols, rows, gridH, badgeRow, archH: 30 + gridH + 8 + badgeRow };
+    const hdr = this.media ? 8 : 30;
+    return { maxDots, s, cols, rows, gridH, badgeRow, hdr, archH: hdr + gridH + 8 + badgeRow };
   }
   /** Called when a new call starts; spawns eviction flights. */
   eventStarted(e, visible) {
@@ -275,6 +292,12 @@ class LaneScene {
 
   layout() {
     const c = this.compact, w = this.w;
+    if (this.media) {
+      // no lane headers or label row: the layout page labels the lanes in HTML
+      const pad = 4, { barH, tileH, gap } = MOPT;
+      const yA = 4, yS = yA + barH + gap, yB = yS + tileH + gap, yArch = yB + barH + 30;
+      return { pad, x0: pad, bw: w - 2 * pad, barH, yAh: 0, yA, yBh: 0, yS, tileH, yLab: yB + 4, yB, yArch, wideShelf: true };
+    }
     const pad = w < 480 ? 10 : 14;
     const barH = c ? 24 : 30;
     const yAh = c ? 15 : 17;
@@ -342,6 +365,7 @@ class LaneScene {
       g.fillStyle = gr; g.fillRect(sx, y, band, barH); g.restore();
     };
     const inLabel = (txt, x, y, wpx) => {
+      if (this.media) return;
       g.font = `600 ${fs - 1}px ${C.font}`;
       if (g.measureText(txt).width + 12 > wpx) return;
       g.fillStyle = C.on; g.textAlign = "left"; g.fillText(txt, x + 7, y + barH / 2 + 0.5);
@@ -354,7 +378,7 @@ class LaneScene {
     const infoA = idle ? ["idle (has everything)", "idle"]
       : [`call ${baseNo}/${p.k + 1} · ${fmtShort(e.base.tok)} tok${bs === "empty" ? "" : " · " + bs}`,
          `call ${baseNo}/${p.k + 1} · ${fmtShort(e.base.tok)} tok`, `${fmtShort(e.base.tok)} tok`];
-    header(L.yAh, C.base, narrow ? "Full history" : "Full history (baseline)", infoA);
+    if (!this.media) header(L.yAh, C.base, narrow ? "Full history" : "Full history (baseline)", infoA);
     g.fillStyle = C.surface2; rrect(g, x0, L.yA, bw, barH, 5); g.fill();
     const lenA = Hv * ppt;
     if (lenA > 0.5) {
@@ -375,7 +399,7 @@ class LaneScene {
       `call ${e.call + 1}/${e.calls} · ${fmtShort(e.win.tok)} tok${ws === "empty" ? "" : " · " + (ws === "mixed" ? "cached + R fresh" : ws)}`,
       `call ${e.call + 1}/${e.calls} · ${fmtShort(e.win.tok)} tok${ws === "empty" ? "" : " · " + (ws === "mixed" ? "+R fresh" : ws)}`,
       `call ${e.call + 1}/${e.calls} · ${fmtShort(e.win.tok)} tok`, `${fmtShort(e.win.tok)} tok`];
-    header(L.yBh, C.win, narrow ? "Rolling window" : "Rolling window manager", winInfo);
+    if (!this.media) header(L.yBh, C.win, narrow ? "Rolling window" : "Rolling window manager", winInfo);
     const yB = L.yB;
     const uOn = e.evicting;
     const uFade = uOn && e.turn === sim.evictStart && e.call === 0 ? grow : uOn ? 1 : 0;
@@ -394,10 +418,10 @@ class LaneScene {
     const yS = L.yS, tH = L.tileH, wideShelf = bw >= 700;
     iconPin(g, x0 + 6, yS + tH / 2, 13, C.pin);
     g.font = `600 ${fs}px ${C.font}`; g.fillStyle = C.ink; g.textAlign = "left";
-    const shelfLabel = narrow ? "" : this.compact ? "Pinned" : "Pinned files";
+    const shelfLabel = narrow || this.media ? "" : this.compact ? "Pinned" : "Pinned files";
     if (shelfLabel) g.fillText(shelfLabel, x0 + 16, yS + tH / 2);
     const tilesX = x0 + (shelfLabel ? 16 + g.measureText(shelfLabel).width + 10 : 18);
-    const tilesEnd = x0 + bw - (wideShelf ? 300 : 0);
+    const tilesEnd = x0 + bw - (wideShelf && !this.media ? 300 : 0);
     g.font = `${fs - 1}px ${C.font}`;
     const natural = Math.max(0, ...pinned.map((f) => g.measureText(f.file).width + 30));
     const tW = pinned.length ? Math.max(34, Math.min(natural, (tilesEnd - tilesX) / pinned.length - 6)) : 0;
@@ -508,7 +532,9 @@ class LaneScene {
       lines.forEach((s, i) => g.fillText(s, bx + 42, cy + 0.5 + (i - (lines.length - 1) / 2) * lh));
       g.globalAlpha = 1;
     };
-    if (badge && wideShelf) drawBadge(x0 + bw, yS + tH / 2, 300);
+    // media: the badge sits in the empty right part of the window lane
+    if (badge && this.media) drawBadge(x0 + bw, L.yB + barH / 2, bw * 0.6);
+    else if (badge && wideShelf) drawBadge(x0 + bw, yS + tH / 2, 300);
 
     // capacity frame W
     g.setLineDash([4, 3]); g.strokeStyle = C.muted; g.lineWidth = 1;
@@ -561,7 +587,7 @@ class LaneScene {
     if (uOn || winLen > 0) sweep(x0, yB, endX - x0);
 
     // label row above the bar: U · window W · R, placed left to right without overlaps
-    {
+    if (!this.media) {
       const items = [];
       const frameRight = winX + p.W * ppt + 2;
       if (Uw) items.push({ text: "U", font: `700 ${fs - 1}px ${C.font}`, color: uFade > 0 ? C.pin : C.muted, cx: x0 + Uw / 2 });
@@ -587,13 +613,13 @@ class LaneScene {
     g.strokeStyle = C.border; g.lineWidth = 1; rrect(g, A.x + 0.5, A.y + 0.5, A.w - 1, A.h - 1, 8); g.stroke();
     const count = Hv > p.W ? Math.ceil((Hv - p.W) / p.t - 1e-9) : 0;
     const evTok = Math.max(0, Hv - p.W);
-    const hy = A.y + 15;
+    const hy = A.y + (this.media ? 8 : 15);
     const archTitle = narrow ? "Embedded history" : "Embedded history — search_history()";
     g.font = `600 ${fs}px ${C.font}`;
     // files that were unpinned also age out into the history: still searchable
     this.fileFlights = this.fileFlights.filter((q) => tNow - q.t0 < q.dur);
     const unpinned = plan.unpinnedAt[e.turn] || 0;
-    const fileSlot0 = A.x + 23 + g.measureText(archTitle).width + 12;
+    const fileSlot0 = this.media ? A.x + 14 : A.x + 23 + g.measureText(archTitle).width + 12;
     const fileSlot = (i) => ({ x: fileSlot0 + i * 11, y: hy });
     const shownFiles = Math.max(0, unpinned - this.fileFlights.length);
     const drawMiniFile = (x, y, alpha = 1) => {
@@ -601,9 +627,10 @@ class LaneScene {
       g.beginPath(); g.moveTo(x - 3.5, y - 5); g.lineTo(x + 1.5, y - 5); g.lineTo(x + 3.5, y - 3); g.lineTo(x + 3.5, y + 5); g.lineTo(x - 3.5, y + 5); g.closePath();
       g.fill(); g.stroke(); g.globalAlpha = 1;
     };
-    const maxMini = narrow ? 4 : 8;
+    const maxMini = this.media ? 0 : narrow ? 4 : 8;
     // drawn last, over a backing band, so the retrieval beam never runs through the text
     const drawArchHeader = () => {
+      if (this.media) return; // lanes are labelled in HTML; no header band over the dots
       g.fillStyle = C.surface2; g.fillRect(A.x + 1, A.y + 3, A.w - 2, 24);
       g.fillStyle = C.archive; g.beginPath(); g.arc(A.x + 13, hy, 4, 0, Math.PI * 2); g.fill();
       g.font = `600 ${fs}px ${C.font}`; g.fillStyle = C.ink; g.textAlign = "left";
@@ -622,7 +649,7 @@ class LaneScene {
     };
 
     const maxDots = AG.maxDots, s = AG.s, cols = AG.cols;
-    const gx = A.x + 12, gy = A.y + 30;
+    const gx = A.x + 12, gy = A.y + AG.hdr;
     const dotR = Math.max(1.2, s * 0.31);
     const dotPos = (i) => ({ x: gx + (i % cols) * s + s / 2, y: gy + Math.floor(i / cols) * s + s / 2 });
 
@@ -731,7 +758,7 @@ class LaneScene {
     });
 
     // narrow layouts: the pin / unpin badge sits inside the archive, bottom right
-    if (badge && !wideShelf) drawBadge(A.x + A.w - 8, A.y + A.h - AG.badgeRow / 2 - 3, A.w - 16);
+    if (badge && !wideShelf && !this.media) drawBadge(A.x + A.w - 8, A.y + A.h - AG.badgeRow / 2 - 3, A.w - 16);
   }
 }
 
@@ -748,18 +775,19 @@ class ChartScene {
   constructor(canvas, player) {
     this.canvas = canvas; this.g = canvas.getContext("2d"); this.player = player;
     this.mode = "tokens"; this.hover = null; this.w = 0; this.h = 0;
+    this.zoom = MEDIA ? MOPT.chartZoom : 1;
   }
   resize(w) {
-    const h = w < 520 ? 260 : 320;
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    this.w = w; this.h = h;
-    this.canvas.style.height = `${h}px`;
-    this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * dpr);
-    this.g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const h = MEDIA ? MOPT.chartH : w < 520 ? 260 : 320;
+    const dpr = Math.min(window.devicePixelRatio || 1, 3), z = this.zoom;
+    this.w = w / z; this.h = h;
+    this.canvas.style.height = `${h * z}px`;
+    this.canvas.width = Math.round(w * dpr); this.canvas.height = Math.round(h * z * dpr);
+    this.g.setTransform(dpr * z, 0, 0, dpr * z, 0, 0);
   }
   geom() {
-    const narrow = this.w < 520;
-    const m = { l: narrow ? 40 : 64, r: narrow ? 12 : 92, t: 50, b: 30 };
+    const narrow = this.w < 520 && !MEDIA;
+    const m = MEDIA ? { l: 44, r: 80, t: 36, b: 18 } : { l: narrow ? 40 : 64, r: narrow ? 12 : 92, t: 50, b: 30 };
     return { ...m, pw: this.w - m.l - m.r, ph: this.h - m.t - m.b };
   }
   turnAt(px) {
@@ -770,7 +798,7 @@ class ChartScene {
     const { g, w, h, player } = this;
     if (!w) return;
     const sim = player.sim, n = sim.params.n, tok = this.mode === "tokens";
-    const G = this.geom(), narrow = w < 520;
+    const G = this.geom(), narrow = w < 520 && !MEDIA;
     const fs = narrow ? 10.5 : 11.5;
     const bKey = tok ? "bTok" : "bCost", wKey = tok ? "wTok" : "wCost";
     const fmt = tok ? fmtShort : money;
@@ -798,8 +826,9 @@ class ChartScene {
     const xs = niceStep(n, narrow ? 4 : 8);
     g.textAlign = "center";
     for (let i = 0; i <= n; i += xs) g.fillText(String(i), X(i), G.t + G.ph + 14);
-    g.textAlign = "right"; g.fillText("turn", G.l + G.pw, G.t + G.ph + 26 > h - 4 ? G.t + G.ph + 14 : G.t + G.ph + 26);
-    if (!narrow) {
+    g.textAlign = "right";
+    if (!MEDIA) g.fillText("turn", G.l + G.pw, G.t + G.ph + 26 > h - 4 ? G.t + G.ph + 14 : G.t + G.ph + 26);
+    if (!narrow && !MEDIA) {
       g.save(); g.translate(11, G.t + G.ph / 2); g.rotate(-Math.PI / 2); g.textAlign = "center";
       g.fillText(tok ? "cumulative input tokens" : "cumulative cost ($)", 0, 0); g.restore();
     }
@@ -807,8 +836,8 @@ class ChartScene {
     // markers
     const markers = [
       sim.evictStart && { i: sim.evictStart, label: `eviction starts · ${sim.evictStart}` },
-      sim.crossover && { i: sim.crossover, label: `per-turn crossover · ${sim.crossover}` },
-      sim.breakeven && { i: sim.breakeven, label: `cumulative breakeven · ${sim.breakeven}` },
+      !MEDIA && sim.crossover && { i: sim.crossover, label: `per-turn crossover · ${sim.crossover}` },
+      sim.breakeven && { i: sim.breakeven, label: `${MEDIA ? "breakeven" : "cumulative breakeven"} · ${sim.breakeven}` },
     ].filter(Boolean);
     const rows = [];
     g.font = `${fs}px ${C.font}`;
@@ -1133,6 +1162,7 @@ export function mountFull(root, { globalKeys = false } = {}) {
     vBE.textContent = sim.breakeven ? `turn ${sim.breakeven}` : "—";
     sBE.textContent = sim.breakeven ? "cumulative window $ ≤ baseline $" : turnTxt(null);
     scrub.value = e.turn; scrubOut.textContent = `${e.turn} / ${p.n}`;
+    if (MEDIA) Object.assign(root.dataset, { turn: e.turn, turns: p.n, tokSaved: st, costSaved: sc, tokTotal: sim.totals.tokSaved, costTotal: sim.totals.costSaved, evictStart: sim.evictStart, breakeven: sim.breakeven, done: player.atEnd ? 1 : 0 });
     const playing = player.playing;
     bPlay.textContent = playing ? "❚❚ Pause" : player.atEnd ? "↻ Replay" : "▶ Play";
     bPlay.setAttribute("aria-label", playing ? "Pause" : "Play");

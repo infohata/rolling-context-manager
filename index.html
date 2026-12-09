@@ -15,8 +15,16 @@
 <meta property="og:description" content="Pin what matters. Evict the rest. Never compact. Pinned context files + LRU eviction into a searchable history make compaction unnecessary for long-running agents, and cut input tokens by 60%+ on long sessions (rough model).">
 <meta property="og:url" content="https://infohata.github.io/rolling-context-manager/">
 <meta property="og:site_name" content="Rolling context manager">
-<meta name="twitter:card" content="summary">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:creator" content="@infohata">
+<meta property="og:image" content="https://infohata.github.io/rolling-context-manager/assets/og-card.png">
+<meta property="og:image:secure_url" content="https://infohata.github.io/rolling-context-manager/assets/og-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="675">
+<meta property="og:image:alt" content="Pin what matters. Evict the rest. Never compact. Mid-session view of the animation: full history versus pinned files, a rolling window and an embedded searchable history, with the cumulative token chart.">
+<meta name="twitter:image" content="https://infohata.github.io/rolling-context-manager/assets/og-card.png">
+<meta name="twitter:image:alt" content="Pin what matters. Evict the rest. Never compact. Mid-session view of the animation with pinned files, rolling window, searchable history and the cumulative token chart.">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141414'/%3E%3Crect x='5' y='7' width='22' height='5' rx='2' fill='%23eb6834'/%3E%3Crect x='5' y='15' width='3' height='5' rx='1' fill='%23f0efec'/%3E%3Crect x='10' y='15' width='10' height='5' rx='2' fill='%233987e5'/%3E%3Ccircle cx='7' cy='25.5' r='1.7' fill='%239085e9'/%3E%3Ccircle cx='12' cy='25.5' r='1.7' fill='%239085e9'/%3E%3Ccircle cx='17' cy='25.5' r='1.7' fill='%239085e9'/%3E%3C/svg%3E">
 <script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
 <link rel="stylesheet" href="assets/style.css">
@@ -67,7 +75,7 @@
     </div>
     <div class="hero-card">
       <div data-viz="hero"></div>
-      <p class="hero-note">Red-outlined tiles are pinned files: they are always in context and never evicted, and both the user and the agent can pin or unpin them. Defaults: 200 turns, 300 tokens per turn, W = 8k, pinned files U = 400 tokens, k = 3 tool calls, 4× cache discount, retrieval on 20% of evicting turns. Rough model, not a benchmark.</p>
+      <p class="hero-note">Proposed, not yet in production: the "Embedded history" lane (recall of evicted chat turns). Red-outlined tiles are pinned files: they are always in context and never evicted, and both the user and the agent can pin or unpin them. Defaults: 200 turns, 300 tokens per turn, W = 8k, pinned files U = 400 tokens, k = 3 tool calls, 4× cache discount, retrieval on 20% of evicting turns. Rough model, not a benchmark.</p>
     </div>
   </div>
 </section>
@@ -86,6 +94,7 @@
       <li><a href="#hallucinations"><span class="n">4</span>Hallucinations</a></li>
       <li><a href="#tradeoffs"><span class="n">5</span>Trade-offs and comparison</a></li>
       <li><a href="#eval"><span class="n">6</span>Eval plan</a></li>
+      <li><a href="#related"><span class="n">—</span>Related work</a></li>
       <li><a href="#sources"><span class="n">—</span>Sources</a></li>
     </ol>
   </div>
@@ -106,9 +115,9 @@
     <li><strong>Core claim (the author's):</strong> pinned context files for the goal, constraints and key decisions, plus LRU eviction of everything else into a searchable history, make compaction unnecessary for long-running agents. Nothing critical is ever summarized away, and nothing else is lost (<a href="#pin-evict">next section</a>).</li>
     <li><strong>Tokens:</strong> full-history input still grows with the square of the number of turns; a fixed window grows linearly.</li>
     <li><strong>Cost, Kęstutis's framing:</strong> the window gives up most cache hits, but still wins when the cached reread of history H costs more than an uncached read of window W. With a 4× cache discount, that is once H is longer than 4× W. Tool loops make the window win earlier if the window can be cached within a turn.</li>
-    <li><strong>Lossless eviction:</strong> turns that leave the window are embedded and stay searchable through a tool, so the model can pull back the exact text it needs (<a href="#lossless">section 1b</a>).</li>
+    <li><strong>Lossless eviction <span class="pill">proposed: history recall</span>:</strong> turns that leave the window are embedded and stay searchable through a tool, so the model can pull back the exact text it needs (<a href="#lossless">section 1b</a>). In the author's assistant this is proposed for chat turns; embedded search already exists for knowledge content.</li>
     <li><strong>Quality:</strong> fewer distractors and stale turns should help, especially on small models. Summary drift is the main risk of summary-based designs; the pin + evict design avoids it by not summarizing at all.</li>
-    <li><strong>Status of evidence:</strong> the retrieval result is the author's experience running embeddings over chat history in his own production assistant, not measured here. <a href="#eval">Section 6</a> says how to measure it.</li>
+    <li><strong>Status of evidence:</strong> the pin-and-evict part with no compaction runs in the author's own production assistant on a small model (<a href="#prod">what runs and what is proposed</a>). Recalling evicted <em>chat turns</em> by search is a proposed next step there, not something measured here. <a href="#eval">Section 6</a> says how to measure it.</li>
   </ul>
 </section>
 
@@ -118,7 +127,7 @@
   <p class="lede">For long-running agents, the usual answer to a growing context is compaction: summarize the old part and keep going. This design avoids that. It splits the context by importance, not by age.</p>
   <ul class="pillars">
     <li><strong>Pinned context files are never evicted.</strong> The goal, the constraints and the key decisions each live in a small file (<code>goal.md</code>, <code>constraints.md</code>, <code>decisions.md</code>, …) that is sent on every call. Each file is overwritten on change and timestamped, so it always holds the current version.</li>
-    <li><strong>Everything else is LRU-evicted, not summarized.</strong> Raw turns and tool results live in the rolling window. When they fall out, they go into an embedded, searchable history (<a href="#lossless">section 1b</a>). The model pulls back exactly what it needs, verbatim, with a <code>search_history</code> tool call.</li>
+    <li><strong>Everything else is LRU-evicted, not summarized <span class="pill">history recall: proposed</span>.</strong> Raw turns and tool results live in the rolling window. When they fall out, they go into an embedded, searchable history (<a href="#lossless">section 1b</a>). The model pulls back exactly what it needs, verbatim, with a <code>search_history</code> tool call.</li>
     <li><strong>The claim (the author's, from experience, not a benchmark):</strong> this makes compaction unnecessary for long-running agents. It avoids compaction's problems: important constraints that get forgotten, details that get lost, the reasons behind decisions ("why we decided X") that vanish from summaries, and summary-of-summary drift.</li>
   </ul>
 
@@ -135,8 +144,20 @@ Unpin notes that have not been used for ~20 turns; they stay searchable via sear
 Never unpin a user-pinned file without asking.</code></pre>
 
   <div class="callout new">
-    <p class="lead">It works on a small, cheap model.</p>
-    <p>The author runs this pattern (pinned context files plus embeddings over the chat history, searchable through tool calls) in his own production assistant, on a small, cheap model of the Gemini Flash Lite class. That is operating experience, not a benchmark. It suggests the design does not need a frontier model to manage its own memory, because the harness does the bookkeeping and the model only has to pin and search.</p>
+    <p class="lead" id="prod">What runs in production, and what is proposed.</p>
+    <p>The author's production assistant (unnamed here) is built as a <strong>knowledge base with an AI agent doing knowledge management</strong>, on a small, cheap model of the Gemini Flash Lite class. That is operating experience, not a benchmark.</p>
+    <ul>
+      <li><strong>Runs today:</strong> the agent writes its own markdown notes (stored as attachments), links them to knowledge objects, and pins or unpins them; the user can pin too. Notes and knowledge objects live in an LRU-evicted context bank, and pinned ones are kept. Chat turns use a short count-based window (the newest 20 messages). There is <strong>no compaction anywhere</strong>. Embedded semantic search exists for the knowledge content.</li>
+      <li><strong>Proposed next steps, not yet built:</strong> pinning chat turns, and recalling evicted chat turns through embedded search (<code>search_history</code>, section <a href="#lossless">1b</a>). The animation's "embedded history" lane shows this proposed design for chat turns.</li>
+    </ul>
+    <p><strong>Tuning in practice</strong> (the author's own empirical tuning, not a benchmark). In the production assistant the context bank holds 50 items, with at most 25 pinned. He tried other capacities locally:</p>
+    <ul>
+      <li><strong>5 items:</strong> too small. It leaves room for only 2–3 pins.</li>
+      <li><strong>20 items:</strong> marginal. Up to 10 pinned and 10–20 rotating, which is just enough for one search returning 10 results.</li>
+      <li><strong>50 items:</strong> usable. Up to 25 pinned and 25–50 rotating. This is the setting he kept, with the 25-pin cap.</li>
+      <li><strong>100 items:</strong> too big. When saturated, the bank alone can fill about 100k tokens.</li>
+    </ul>
+    <p>Why this suggests the design does not need a frontier model: the harness does the bookkeeping, and the model only has to write notes, pin and unpin.</p>
   </div>
 
   <div class="compare" role="group" aria-label="Compaction compared with pin plus LRU eviction">
@@ -292,6 +313,7 @@ Never unpin a user-pinned file without asking.</code></pre>
 <section class="prose" id="lossless" aria-labelledby="h-1b">
   <h2 id="h-1b"><span class="sec-n">1b.</span>Lossless eviction: embedded, searchable history</h2>
   <p class="lede">The window evicts in least-recently-used order, but eviction does not mean forgetting. A turn that falls out of the window is not thrown away, and it is not only squeezed into a summary. It goes into an index the model can search.</p>
+  <div class="callout warning"><p class="lead">Status: proposed for chat turns.</p><p>In the author's production assistant, embedded semantic search covers knowledge content (notes and knowledge objects), not yet chat history. Recalling evicted chat turns by search is a proposed next step. What is described below is the design, not a measured result.</p></div>
   <p>The full raw history is embedded into a vector index, optionally alongside a keyword (BM25) index for hybrid search, Elasticsearch-style. That index is exposed to the model as a tool, for example <code>search_history(query, k)</code>. When the model needs something that has left the window, such as an exact figure, a name, or the wording of an earlier instruction, it asks for it and gets the snippet back <strong>verbatim</strong>.</p>
   <p>This beats anything a compaction summary can carry. A summary has to guess in advance what will matter later, and whatever it leaves out is gone from the model's view. Retrieval decides at the moment of need, against the actual question, from the original text. So the pinned files can stay small, and the running summary can go entirely. Pinned files are <em>a map, not the territory</em>: enough to orient the model and tell it what exists, with the territory one tool call away.</p>
 
@@ -319,7 +341,7 @@ Never unpin a user-pinned file without asking.</code></pre>
 
   <div class="callout new">
     <p class="lead">Experience, not a benchmark.</p>
-    <p>The author runs this pattern, pinned context files plus embeddings over chat history searchable through tool calls, in his own production assistant, on a small, cheap model. That is operating experience, not a measured result. Recall quality depends on chunking, the embedding model, hybrid ranking and the model's willingness to call the tool. Arms E and F in <a href="#eval">section 6</a> are where it gets measured.</p>
+    <p>What runs today in the author's production assistant is pinned notes in an LRU-evicted context bank with a count-based chat window and no compaction, on a small model, with embedded search over knowledge content. Embedded recall of evicted chat turns is the proposed step described in this section. Recall quality will depend on chunking, the embedding model, hybrid ranking and the model's willingness to call the tool. Arms E and F in <a href="#eval">section 6</a> are where it gets measured.</p>
   </div>
 </section>
 
@@ -621,6 +643,27 @@ answer, judge_label, gold_answer</code></pre>
 </section>
 
 <!-- ================================================================ SOURCES -->
+<section class="prose" id="related" aria-labelledby="h-related">
+  <h2 id="h-related">Related work</h2>
+  <p>Honest positioning: this is <strong>not a new idea</strong>, and it was arrived at independently. Every building block, and most of the combination, is published prior art, and 2025–2026 brought a wave of similar designs. What the author contributes is a deliberate stance, <em>pin + evict, never compact</em>; a prompt-cache breakeven model for when a rolling window pays off against a cached full history (section 3); and operating experience of pin-and-evict with no compaction on a small model (what runs and what is proposed: <a href="#prod">above</a>). Dates and claims below were checked against the linked sources on 9 Dec 2026.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Related work">
+    <table class="wide-cols">
+      <thead><tr><th scope="col">Work</th><th scope="col">Overlap</th><th scope="col">Difference</th></tr></thead>
+      <tbody>
+        <tr><td><a href="https://arxiv.org/abs/2310.08560">MemGPT / Letta</a> (Oct 2023)</td><td>Editable always-in-context memory, a rolling message queue, evicted messages kept in recall storage and searched via function calls; Letta memory blocks can be edited by agent and user.</td><td>Puts a recursive summary of evicted messages at the head of the queue (a form of compaction); evicts in bulk at a threshold; no prompt-cache cost model.</td></tr>
+        <tr><td><a href="https://blog.openviking.ai/post/agent-managed-context-windows/">OpenAI Codex experimental context management</a> (Sep 2026) <span class="pill">closest</span></td><td>Token budget, model-written notes (goal, decisions, progress) that survive across windows, searchable history of closed windows, no LLM summary at the reset.</td><td>Model-only notes, no user pins; the window resets as a whole rather than rolling by LRU; history lives on the vendor's backend. Also see the <a href="https://community.openai.com/t/experimental-context-management-compaction-in-codex/1395578">community post</a>.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2603.09023">Pichay: demand paging for LLM context windows</a> (Mar 2026)</td><td>Evicts stale content, detects page faults when the model asks for it again, pins working-set pages.</td><td>Pins are chosen by fault history, not by the user; has a cooperative compaction layer; aimed at tool output more than dialogue.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2611.25123">GrepMem</a> (Nov 2026)</td><td>Append-only lossless log of the full history plus a search tool for exact recall; strong results against lossy baselines.</td><td>Keeps a summarization loop that the log supplements rather than replaces; regex search, no embeddings, no pins.</td></tr>
+        <tr><td><a href="https://hatchery.build/blog/the-bitter-lesson-for-agent-memory">Hatchery: the bitter lesson for agent memory</a> (2 Dec 2026)</td><td>Raw immutable event log plus agent-run search; argues compression loses information; proposes a hot cache over the log.</td><td>Cross-session memory benchmarks, not an in-session window policy; no pins or cache-economics model.</td></tr>
+        <tr><td><a href="https://arxiv.org/abs/2611.34147">NVIDIA NOOA</a> (Nov 2026)</td><td>The model manages its own context: inspects history, collapses ranges, retrieves archived events; fewer input tokens, KV-cache suffix reuse.</td><td>The model collapses ranges into summaries (model-driven compaction); no user pins.</td></tr>
+        <tr><td><a href="https://www.tdcommons.org/cgi/viewcontent.cgi?article=11270&amp;context=dpubs_series">Google defensive publication: Pinning Messages in LLM Chat Interfaces</a> (29 Apr 2026)</td><td>Pinning by the user (UI) or the model (tool call), with pin state in the prompt. Published as a defensive publication, so pinning is public prior art.</td><td>UI and redundancy focus; no eviction or retrieval design.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Related, not listed above: Anthropic's <a href="https://docs.claude.com/en/docs/build-with-claude/context-editing">context editing</a> and memory tool, and Claude Code's CLAUDE.md files, which pair user-written and model-written always-loaded memory with compaction for the conversation itself.</p>
+  <p>The honest summary: pinning from both sides, embedded recall of evicted turns, and no-summary resets all exist elsewhere. The claim here is the combination as a stated stance (never compact), the cache-breakeven argument for when a rolling window is cheaper, and a small-model production deployment of the pin-and-evict half. None of it is proven by benchmark in this paper.</p>
+</section>
+
 <section class="prose" id="sources" aria-labelledby="h-src">
   <h2 id="h-src">Sources</h2>
   <ul class="sources">

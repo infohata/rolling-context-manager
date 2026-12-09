@@ -6,8 +6,10 @@ Pinned context files and LRU eviction into a searchable history make compaction 
 
 - **Pinned context files** hold the goal, the constraints and the key decisions. Each is small, overwritten on change and timestamped. They are always in context and **never evicted**.
 - **Pinning works from both sides.** The user pins and unpins. The agent pins, unpins and implicitly forgets: unpinned items age out via LRU into the searchable history, so even "forgotten" items stay recoverable. How eagerly the agent pins or forgets is a line in its instructions (a "pinning policy").
-- **Everything else** (raw turns, tool results) lives in a rolling window and is **LRU-evicted into an embedded, searchable history**. The model pulls back exactly what it needs, verbatim, with a `search_history(query, k)` tool call.
-- **The claim** (the author's, from experience, not a benchmark): this avoids compaction's problems, namely forgotten constraints, lost details, lost reasons ("why we decided X") and summary-of-summary drift. The author runs it in his own production assistant on a small, cheap model (Gemini Flash Lite class).
+- **Everything else** (raw turns, tool results) lives in a rolling window and is **LRU-evicted into an embedded, searchable history** (proposed for chat turns). The model pulls back exactly what it needs, verbatim, with a `search_history(query, k)` tool call.
+- **The claim** (the author's, from experience, not a benchmark): this avoids compaction's problems, namely forgotten constraints, lost details, lost reasons ("why we decided X") and summary-of-summary drift. What runs today in the author's own production assistant (a knowledge base with an AI agent doing knowledge management, on a small Gemini Flash Lite class model): the agent writes its own markdown notes, links them to knowledge objects and pins or unpins them (the user can pin too); notes and knowledge objects live in an LRU-evicted context bank where pinned ones are kept; chat uses a short count-based window (newest 20 messages); there is no compaction anywhere; embedded semantic search covers knowledge content. Pinning chat turns and recalling evicted chat turns by search are **proposed next steps**, not yet built.
+
+  *Tuning in practice (the author's empirical tuning, not a benchmark):* the context bank holds 50 items with at most 25 pinned. In local tests 5 items was too small (only 2–3 pins), 20 was marginal (up to 10 pinned, 10–20 rotating, just enough for one search returning 10 results), 50 was usable (up to 25 pinned, 25–50 rotating), and 100 can fill about 100k tokens on its own when saturated.
 - **And it is cheaper:** in a rough model it cuts input tokens by 60%+ on long sessions.
 
 A concept paper with an interactive model, by Kęstutis Januškevičius ([@infohata](https://x.com/infohata)), 8 Dec 2026.
@@ -62,6 +64,27 @@ node tests/model.test.mjs
 ```
 
 ES modules need an HTTP server. Opening `index.html` via `file://` will not run the scripts.
+
+## How to cite
+
+GitHub's "Cite this repository" button reads [`CITATION.cff`](CITATION.cff). Plain-text form:
+
+> Januškevičius, K. (2026). *Rolling context manager: pin what matters, evict the rest, never compact* (version 0.1.0) [Concept paper and interactive model]. https://github.com/infohata/rolling-context-manager
+
+BibTeX:
+
+```bibtex
+@software{januskevicius_rolling_context_manager_2026,
+  author  = {Januškevičius, Kęstutis},
+  title   = {Rolling context manager: pin what matters, evict the rest, never compact},
+  year    = {2026},
+  version = {0.1.0},
+  url     = {https://github.com/infohata/rolling-context-manager},
+  note    = {Concept paper and interactive model. Code: MIT; text: CC BY 4.0}
+}
+```
+
+No DOI yet (no release has been tagged and Zenodo is not set up). Related work, including the closest prior art, is credited in the paper's [Related work](https://infohata.github.io/rolling-context-manager/#related) section.
 
 ## Licences
 

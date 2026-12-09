@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
+<title>Rolling context manager · landscape clip layout</title>
+<!-- 1200×675 CSS px, captured at device scale 1.6 → 1920×1080. Open with ?media=1&sched=… -->
+<script>window.RCM_MEDIA = { zoom: 1.62, chartZoom: 1.45, chartH: 142, gridH: 30, barH: 24, tileH: 26, gap: 13 };</script>
+<link rel="stylesheet" href="../assets/style.css">
+<link rel="stylesheet" href="media.css">
+<script type="module" src="../assets/site.js"></script>
+<script type="module" src="media.js"></script>
+<style>
+  :root { --W: 1200px; --H: 675px; --rail: 250px; --lab: 29px; }
+  .brand { left: 36px; top: 18px; font-size: 19px; }
+  .turn { right: 36px; top: 12px; font-size: 34px; }
+  h1 { left: 36px; top: 52px; font-size: 46px; }
+  .anim { left: 24px; right: 24px; top: 122px; padding: 12px 14px 10px 20px; }
+  .saves { position: absolute; left: 24px; top: 478px; width: 400px; height: 178px; display: grid; gap: 10px; }
+  .save { padding: 0 20px; }
+  .save b { font-size: 66px; }
+  .save span { font-size: 25px; }
+  .chartc { left: 440px; right: 24px; top: 466px; height: 196px; padding: 0 10px 0 4px; display: flex; align-items: center; }
+  .chartc .chartp { width: 100%; }
+  .toast { right: 40px; top: 528px; }
+  .toast b { font-size: 30px; }
+  .toast span { font-size: 20px; }
+  .endcard { left: 0; right: 0; top: 116px; bottom: 0; gap: 18px; }
+  .endcard .k { font-size: 30px; }
+  .endcard .num b { font-size: 150px; }
+  .endcard .num span { font-size: 36px; }
+  .endcard .cap { font-size: 25px; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="brand">
+    <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#f0efec"/><rect x="5" y="7" width="22" height="5" rx="2" fill="#d95926"/><rect x="10" y="15" width="10" height="5" rx="2" fill="#3987e5"/><rect x="5" y="15" width="3" height="5" rx="1" fill="#121211"/><circle cx="7" cy="25.5" r="1.7" fill="#9085e9"/><circle cx="12" cy="25.5" r="1.7" fill="#9085e9"/><circle cx="17" cy="25.5" r="1.7" fill="#9085e9"/></svg>
+    Rolling context manager · @infohata
+  </div>
+  <div class="turn"><small>turn</small><span id="tp">1</span> / 200</div>
+  <h1>Pin what matters. Evict the rest. <em>Never compact.</em></h1>
+
+  <div class="card anim">
+    <div class="rail">
+      <div class="lab" data-row="full">Full history</div>
+      <div class="lab" data-row="pinned">Pinned files</div>
+      <div class="lab" data-row="window">Rolling window</div>
+      <div class="lab" data-row="history"><span>Searchable<br>history<small>proposed: history recall</small></span></div>
+    </div>
+    <div class="panel lanes"><div class="viz" data-viz="full"></div></div>
+  </div>
+
+  <div class="saves">
+    <div class="card save tok"><b id="sv-tok">0%</b><span>input<br>tokens</span></div>
+    <div class="card save usd"><b id="sv-usd">0%</b><span>cost</span></div>
+  </div>
+  <div class="card chartc"><div class="panel chartp"><div class="viz" data-viz="full"></div></div></div>
+
+  <div class="toast"><b></b><span></span></div>
+  <div class="endcard">
+    <div class="k">Full 200-turn agent session, rolling window vs full history</div>
+    <div class="nums">
+      <div class="num tok"><b data-final="tok">−72%</b><span>input tokens</span></div>
+      <div class="num usd"><b data-final="usd">−54%</b><span>cost</span></div>
+    </div>
+    <div class="cap">Rough model, not a benchmark · infohata.github.io/rolling-context-manager</div>
+  </div>
+</div>
+</body>
+</html>
