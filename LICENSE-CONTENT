@@ -1,0 +1,43 @@
+Rolling context manager — text and content
+Copyright (c) 2026 Kęstutis Januškevičius
+
+The text and content of this site and repository (the paper, its tables,
+figures and diagrams, and the README) are licensed under the Creative Commons
+Attribution 4.0 International License (CC BY 4.0).
+
+You are free to:
+  Share — copy and redistribute the material in any medium or format for any
+          purpose, even commercially.
+  Adapt — remix, transform, and build upon the material for any purpose, even
+          commercially.
+
+The licensor cannot revoke these freedoms as long as you follow the license
+terms.
+
+Under the following terms:
+  Attribution — You must give appropriate credit, provide a link to the
+                license, and indicate if changes were made. You may do so in
+                any reasonable manner, but not in any way that suggests the
+                licensor endorses you or your use.
+  No additional restrictions — You may not apply legal terms or technological
+                measures that legally restrict others from doing anything the
+                license permits.
+
+Notices:
+  You do not have to comply with the license for elements of the material in
+  the public domain or where your use is permitted by an applicable exception
+  or limitation. No warranties are given. The license may not give you all of
+  the permissions necessary for your intended use. For example, other rights
+  such as publicity, privacy, or moral rights may limit how you use the
+  material.
+
+Suggested attribution:
+  "Rolling context manager" by Kęstutis Januškevičius
+  (https://infohata.github.io/rolling-context-manager/), licensed under
+  CC BY 4.0.
+
+Full legal code: https://creativecommons.org/licenses/by/4.0/legalcode
+Human-readable summary: https://creativecommons.org/licenses/by/4.0/
+
+Source code in this repository is licensed separately under the MIT License;
+see LICENSE.

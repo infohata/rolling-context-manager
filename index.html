@@ -1,0 +1,659 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rolling context manager — pin what matters, evict the rest, never compact</title>
+<meta name="description" content="Pin what matters, evict the rest, never compact. Pinned context files (goal, constraints, decisions) plus LRU eviction into an embedded, searchable history make compaction unnecessary for long-running agents. Concept paper with an interactive model: 60%+ fewer input tokens on long sessions (rough model).">
+<meta name="author" content="Kęstutis Januškevičius">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#fbfaf7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#121211" media="(prefers-color-scheme: dark)">
+<link rel="canonical" href="https://infohata.github.io/rolling-context-manager/">
+<meta property="og:type" content="article">
+<meta property="og:title" content="Rolling context manager">
+<meta property="og:description" content="Pin what matters. Evict the rest. Never compact. Pinned context files + LRU eviction into a searchable history make compaction unnecessary for long-running agents, and cut input tokens by 60%+ on long sessions (rough model).">
+<meta property="og:url" content="https://infohata.github.io/rolling-context-manager/">
+<meta property="og:site_name" content="Rolling context manager">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:creator" content="@infohata">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23141414'/%3E%3Crect x='5' y='7' width='22' height='5' rx='2' fill='%23eb6834'/%3E%3Crect x='5' y='15' width='3' height='5' rx='1' fill='%23f0efec'/%3E%3Crect x='10' y='15' width='10' height='5' rx='2' fill='%233987e5'/%3E%3Ccircle cx='7' cy='25.5' r='1.7' fill='%239085e9'/%3E%3Ccircle cx='12' cy='25.5' r='1.7' fill='%239085e9'/%3E%3Ccircle cx='17' cy='25.5' r='1.7' fill='%239085e9'/%3E%3C/svg%3E">
+<script>try{var t=localStorage.getItem("theme");if(t==="light"||t==="dark")document.documentElement.dataset.theme=t}catch(e){}</script>
+<link rel="stylesheet" href="assets/style.css">
+<script type="module" src="assets/site.js"></script>
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+
+<header class="site-header">
+  <div class="inner">
+    <a class="brand" href="./" aria-label="Rolling context manager, home">
+      <svg width="26" height="26" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="7" fill="currentColor" opacity=".9"/><rect x="5" y="7" width="22" height="5" rx="2" fill="var(--v-base)"/><rect x="10" y="15" width="10" height="5" rx="2" fill="var(--v-win)"/><rect x="5" y="15" width="3" height="5" rx="1" fill="var(--bg)"/><circle cx="7" cy="25.5" r="1.7" fill="var(--v-archive)"/><circle cx="12" cy="25.5" r="1.7" fill="var(--v-archive)"/><circle cx="17" cy="25.5" r="1.7" fill="var(--v-archive)"/></svg>
+      <span>Rolling context manager</span>
+    </a>
+    <nav class="site-nav" aria-label="Site">
+      <a class="hide-sm" href="#contents">Paper</a>
+      <a href="#see-it-run">See it run</a>
+      <a class="hide-sm" href="visualization.html">Full screen</a>
+      <a class="hide-sm" href="https://github.com/infohata/rolling-context-manager">GitHub</a>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Toggle colour theme">
+        <svg class="i-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>
+        <svg class="i-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4.5"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+
+<!-- ================================================================ HERO -->
+<section class="hero" aria-labelledby="title">
+  <div class="wrap hero-grid">
+    <div>
+      <p class="eyebrow">Concept paper · interactive model</p>
+      <h1 id="title">Rolling context manager</h1>
+      <p class="tagline">Pin what matters. Evict the rest. <span>Never compact.</span></p>
+      <p class="subtitle">The goal, constraints and key decisions live in small <em>pinned context files</em> that are never evicted. Everything else rolls through a window and is LRU-evicted into an <em>embedded, searchable history</em> that the model can pull back from verbatim. The author's claim: for long-running agents this makes compaction unnecessary. It also cuts input tokens by <em>60%+ on long sessions</em> (rough model).</p>
+      <p class="byline">
+        <span>By <strong>Kęstutis Januškevičius</strong></span><span class="dot" aria-hidden="true"></span>
+        <time datetime="2026-12-08">8 Dec 2026</time><span class="dot" aria-hidden="true"></span>
+        <a href="https://x.com/infohata">@infohata on X</a>
+      </p>
+      <div class="cta">
+        <a class="btn btn-primary" href="#see-it-run">See it run</a>
+        <a class="btn" href="https://x.com/i/status/2130350635455218020">Read the X post</a>
+        <a class="btn btn-ghost" href="https://github.com/infohata/rolling-context-manager">GitHub repo</a>
+      </div>
+    </div>
+    <div class="hero-card">
+      <div data-viz="hero"></div>
+      <p class="hero-note">Red-outlined tiles are pinned files: they are always in context and never evicted, and both the user and the agent can pin or unpin them. Defaults: 200 turns, 300 tokens per turn, W = 8k, pinned files U = 400 tokens, k = 3 tool calls, 4× cache discount, retrieval on 20% of evicting turns. Rough model, not a benchmark.</p>
+    </div>
+  </div>
+</section>
+
+<nav class="wrap" id="contents" aria-labelledby="toc-h">
+  <div class="toc">
+    <h2 id="toc-h">Contents</h2>
+    <ol>
+      <li><a href="#bottom-line"><span class="n">—</span>Bottom line</a></li>
+      <li><a href="#pin-evict"><span class="n">★</span>Pin + evict: why compaction becomes unnecessary</a></li>
+      <li><a href="#see-it-run"><span class="n">▶</span>See it run</a></li>
+      <li><a href="#concept"><span class="n">1</span>Concept and architecture</a></li>
+      <li><a href="#lossless"><span class="n">1b</span>Lossless eviction: embedded, searchable history</a></li>
+      <li><a href="#grok"><span class="n">2</span>Does it work for Grok?</a></li>
+      <li><a href="#cost"><span class="n">3</span>Token usage and cost</a></li>
+      <li><a href="#hallucinations"><span class="n">4</span>Hallucinations</a></li>
+      <li><a href="#tradeoffs"><span class="n">5</span>Trade-offs and comparison</a></li>
+      <li><a href="#eval"><span class="n">6</span>Eval plan</a></li>
+      <li><a href="#sources"><span class="n">—</span>Sources</a></li>
+    </ol>
+  </div>
+</nav>
+
+<article class="article">
+<div class="wrap">
+
+<!-- ================================================================ BOTTOM LINE -->
+<section class="prose" id="bottom-line" aria-labelledby="h-bottom">
+  <h2 id="h-bottom">Bottom line</h2>
+  <p class="lede">A theoretical paper on a harness layer that decides what enters the model's context each turn: the last N raw turns plus managed long-term context, instead of the full history. It covers design, fit for Grok, token maths, hallucination effects, trade-offs and an eval plan.</p>
+  <div class="callout">
+    <p class="lead">The idea is sound, mostly established, and worth packaging as a discipline.</p>
+    <p>Each piece (windowing, summaries, pinned facts, retrieval) is known practice. The value is in running them together under one token budget, and measuring the result. Expect a large cut in input tokens. Dollar savings still appear against a well-cached full history once that history is long enough, even though the rolling window itself is usually not cached across turns. The quality gain is plausible and testable, but not yet proven here.</p>
+  </div>
+  <ul>
+    <li><strong>Core claim (the author's):</strong> pinned context files for the goal, constraints and key decisions, plus LRU eviction of everything else into a searchable history, make compaction unnecessary for long-running agents. Nothing critical is ever summarized away, and nothing else is lost (<a href="#pin-evict">next section</a>).</li>
+    <li><strong>Tokens:</strong> full-history input still grows with the square of the number of turns; a fixed window grows linearly.</li>
+    <li><strong>Cost, Kęstutis's framing:</strong> the window gives up most cache hits, but still wins when the cached reread of history H costs more than an uncached read of window W. With a 4× cache discount, that is once H is longer than 4× W. Tool loops make the window win earlier if the window can be cached within a turn.</li>
+    <li><strong>Lossless eviction:</strong> turns that leave the window are embedded and stay searchable through a tool, so the model can pull back the exact text it needs (<a href="#lossless">section 1b</a>).</li>
+    <li><strong>Quality:</strong> fewer distractors and stale turns should help, especially on small models. Summary drift is the main risk of summary-based designs; the pin + evict design avoids it by not summarizing at all.</li>
+    <li><strong>Status of evidence:</strong> the retrieval result is the author's experience running embeddings over chat history in his own production assistant, not measured here. <a href="#eval">Section 6</a> says how to measure it.</li>
+  </ul>
+</section>
+
+<!-- ================================================================ PIN + EVICT -->
+<section class="prose" id="pin-evict" aria-labelledby="h-pin">
+  <h2 id="h-pin"><span class="sec-n">★</span>Pin + evict: why compaction becomes unnecessary</h2>
+  <p class="lede">For long-running agents, the usual answer to a growing context is compaction: summarize the old part and keep going. This design avoids that. It splits the context by importance, not by age.</p>
+  <ul class="pillars">
+    <li><strong>Pinned context files are never evicted.</strong> The goal, the constraints and the key decisions each live in a small file (<code>goal.md</code>, <code>constraints.md</code>, <code>decisions.md</code>, …) that is sent on every call. Each file is overwritten on change and timestamped, so it always holds the current version.</li>
+    <li><strong>Everything else is LRU-evicted, not summarized.</strong> Raw turns and tool results live in the rolling window. When they fall out, they go into an embedded, searchable history (<a href="#lossless">section 1b</a>). The model pulls back exactly what it needs, verbatim, with a <code>search_history</code> tool call.</li>
+    <li><strong>The claim (the author's, from experience, not a benchmark):</strong> this makes compaction unnecessary for long-running agents. It avoids compaction's problems: important constraints that get forgotten, details that get lost, the reasons behind decisions ("why we decided X") that vanish from summaries, and summary-of-summary drift.</li>
+  </ul>
+
+  <h3>Pinning works from both sides</h3>
+  <ul>
+    <li><strong>The user</strong> can pin and unpin: "pin this as a constraint", "unpin the old deadline".</li>
+    <li><strong>The agent</strong> can pin, unpin and also forget implicitly. It pins a decision as it is made, proposes updates to a pinned file, and lets go of notes that have gone stale. An unpinned item is not deleted. It simply ages out through LRU into the searchable history, so even "forgotten" items can still be recovered.</li>
+    <li><strong>How aggressively the agent pins or forgets is tunable</strong> with a line in its instructions file or system prompt, for example:</li>
+  </ul>
+<pre><code># pinning policy
+Pin goals, hard constraints and decisions (with the reason) as soon as they are agreed.
+Keep each pinned file short; overwrite on change and add a date.
+Unpin notes that have not been used for ~20 turns; they stay searchable via search_history.
+Never unpin a user-pinned file without asking.</code></pre>
+
+  <div class="callout new">
+    <p class="lead">It works on a small, cheap model.</p>
+    <p>The author runs this pattern (pinned context files plus embeddings over the chat history, searchable through tool calls) in his own production assistant, on a small, cheap model of the Gemini Flash Lite class. That is operating experience, not a benchmark. It suggests the design does not need a frontier model to manage its own memory, because the harness does the bookkeeping and the model only has to pin and search.</p>
+  </div>
+
+  <div class="compare" role="group" aria-label="Compaction compared with pin plus LRU eviction">
+    <div class="compare-card bad">
+      <h3><span class="ci" aria-hidden="true">≈</span>Compaction</h3>
+      <ul>
+        <li>A lossy summary, written in advance. It has to guess what will matter later.</li>
+        <li>Drifts over rounds: a summary of a summary of a summary.</li>
+        <li>Constraints can be summarized away and then forgotten.</li>
+        <li>Details, and the reasons behind decisions, get lost.</li>
+        <li>Opaque: you can't get the original text back from it.</li>
+      </ul>
+    </div>
+    <div class="compare-card good">
+      <h3><span class="ci" aria-hidden="true">📌</span>Pin + LRU eviction</h3>
+      <ul>
+        <li>The pinned goal, constraints and decisions are never lost: they are always in context.</li>
+        <li>Both sides manage the pins: the user pins and unpins; the agent pins, unpins and forgets, under a tunable policy.</li>
+        <li>Evicted turns are recoverable exactly, verbatim, through search.</li>
+        <li>Nothing has to be guessed in advance: retrieval runs against the actual question.</li>
+        <li>The prompt stays small and bounded, and it is auditable: pinned files and the raw history are plain records.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="callout warning">
+    <p class="lead">The obvious objection: eviction relies on the model knowing when to retrieve.</p>
+    <p>True, and it is the real risk. But pinning covers the critical items up front: the goal, the constraints and the decisions never depend on retrieval. Retrieval only has to handle the long tail: an exact figure, a name, an earlier wording. Mitigations:</p>
+    <ul>
+      <li>a tool description that nudges the model to search before answering anything about past events ("use it before guessing about anything said earlier");</li>
+      <li>an instruction to say "not sure, let me search" rather than guess;</li>
+      <li>measuring it: early-fact recall by distance is a metric in the <a href="#eval">eval plan</a> (section 6).</li>
+    </ul>
+  </div>
+</section>
+
+<!-- ================================================================ SEE IT RUN -->
+<section class="see-it-run" id="see-it-run" aria-labelledby="h-run">
+  <div class="run-head">
+    <div class="prose-col">
+      <h2 id="h-run">See it run</h2>
+      <p>Each step below is <strong>one model call</strong>. The full-history baseline rereads everything on every call. The rolling window manager rereads its <strong>pinned files</strong> (<var>U</var> tokens: goal, constraints, decisions, never evicted) plus a window of <var>W</var> tokens. When a turn falls out of the window it drops into the embedded history, and on some turns the model calls <code>search_history</code> and gets <var>R</var> tokens back verbatim. Watch the badges: the user and the agent pin and unpin files as the session goes, and unpinned files age out into the history too.</p>
+      <p>Press <kbd>Space</kbd> to play, <kbd>←</kbd> <kbd>→</kbd> to step one call. Try the <em>Paper preset</em>: it reproduces H* = 14,000 and the per-turn crossover at turn 48 from <a href="#cost">section 3</a>. Prefer more room? Open the <a href="visualization.html">full-screen version</a>.</p>
+    </div>
+    <aside class="assumptions" aria-labelledby="h-assume">
+      <span class="tag">Rough model, not a benchmark</span>
+      <h3 id="h-assume">Assumptions</h3>
+      <ul>
+        <li>Only the <strong>context reread</strong> is counted. The system prefix S, the new user message, tool-call and tool-result tokens, and output are paid equally by both designs and omitted.</li>
+        <li>History grows by <var>t</var> tokens per turn: H<sub>i</sub> = t·(i−1). Each turn makes 1+k model calls.</li>
+        <li>Prices: p<sub>in</sub> = $2.00 / 1M (grok-4.7 list, read 4 Dec 2026, can change), p<sub>cached</sub> = p<sub>in</sub> / r.</li>
+        <li>Baseline: every call rereads H. <em>Warm</em>: all cached. <em>Cold</em>: the first call each turn pays p<sub>in</sub> (e.g. after idle gaps).</li>
+        <li>Pinned files U are modelled as a <strong>constant average</strong> size. The pin / unpin / update events in the animation are illustrative and don't change any number.</li>
+        <li>Window, while H ≤ W: identical to the baseline; U is not sent separately yet (everything is still in the window).</li>
+        <li>Window, once H &gt; W: reads W+U. <em>Realistic</em>: first call fresh, the next k cached within the turn. <em>Pessimistic</em>: never cached.</li>
+        <li>Retrieval on a share <var>f</var> of evicting turns (deterministic schedule): one extra call; R tokens arrive fresh, then stay cached for the tool loop. The baseline is idle on that call.</li>
+        <li>No compaction calls (this design has none), no embedding cost, no latency, no answer quality. Cache eviction is not modelled beyond the warm/cold switch.</li>
+      </ul>
+    </aside>
+  </div>
+  <div class="viz" data-viz="full"></div>
+</section>
+
+<!-- ================================================================ 1 -->
+<section class="prose" id="concept" aria-labelledby="h-1">
+  <h2 id="h-1"><span class="sec-n">1.</span>Concept and architecture</h2>
+  <p>A chat agent normally resends the whole raw history on every turn. A context manager sits between the app and the model and builds a fresh prompt each turn from parts it controls. The model never sees the raw history. It sees a curated view.</p>
+
+  <figure>
+    <div class="diagram-scroll" tabindex="0" role="region" aria-label="Architecture diagram, scrolls horizontally on small screens">
+      <svg class="diagram" viewBox="0 0 720 690" role="img" aria-labelledby="dg-t dg-d">
+        <title id="dg-t">Context manager architecture: pin + LRU eviction</title>
+        <desc id="dg-d">The app's new user message goes to the window manager, which keeps the last raw turns and LRU-evicts older ones into an embedded history. The search_history tool pulls snippets back from that history. Pinned context files (goal, constraints, decisions) are never evicted. The window, the pinned files and retrieved snippets feed the token budgeter, then the prompt assembler, then the model. The user pins and unpins files from the app side; the agent pins, unpins and forgets from the model side. A running summary with a compactor is optional and drawn dashed: in this design it is legacy.</desc>
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ahl" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah loop" d="M0 0L10 5L0 10z"/></marker>
+          <marker id="ahp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah pin" d="M0 0L10 5L0 10z"/></marker>
+        </defs>
+        <!-- edges -->
+        <path class="e" d="M350 72V116" marker-end="url(#ah)"/>
+        <path class="e" d="M350 176V416" marker-end="url(#ah)"/>
+        <path class="e pinline" d="M460 44H594V100" marker-end="url(#ahp)"/>
+        <text class="el" x="472" y="36">user pins / unpins</text>
+        <path class="e loop" d="M240 160C170 160 115 180 115 220" marker-end="url(#ahl)"/>
+        <text class="el" x="146" y="150">LRU evict</text>
+        <path class="e loop" d="M115 280V326" marker-end="url(#ahl)"/>
+        <text class="el" x="124" y="308">verbatim</text>
+        <path class="e dashed" d="M115 386C115 440 180 448 236 448" marker-end="url(#ah)"/>
+        <text class="el" x="140" y="470">on demand</text>
+        <path class="e pinline" d="M560 192C560 300 500 436 464 436" marker-end="url(#ahp)"/>
+        <text class="el" x="566" y="282">every call</text>
+        <path class="e dashed faint" d="M540 548C500 548 490 462 464 462" marker-end="url(#ah)"/>
+        <path class="e" d="M350 476V506" marker-end="url(#ah)"/>
+        <path class="e" d="M350 566V596" marker-end="url(#ah)"/>
+        <path class="e dashed faint" d="M460 614C520 614 590 606 610 580" marker-end="url(#ah)"/>
+        <text class="el faint" x="482" y="604">reply</text>
+        <path class="e pinline" d="M460 640H690Q706 640 706 624V164Q706 148 702 148" marker-end="url(#ahp)"/>
+        <text class="el" x="472" y="664">agent pins / unpins / forgets</text>
+        <!-- nodes -->
+        <g class="node term"><rect x="240" y="16" width="220" height="56" rx="12"/><text class="t" x="350" y="49" text-anchor="middle">App: new user message</text></g>
+        <g class="node"><rect x="240" y="120" width="220" height="56" rx="10"/><text class="t" x="350" y="144" text-anchor="middle">Window manager</text><text class="d" x="350" y="164" text-anchor="middle">last N raw turns · LRU eviction</text></g>
+        <g class="node pin"><rect x="488" y="104" width="212" height="88" rx="12"/>
+          <g class="pin-ico" transform="translate(512 128) rotate(36)"><circle cx="0" cy="-3" r="5.5"/><rect x="-7" y="1" width="14" height="2.5" rx="1"/><path d="M0 3V13"/></g>
+          <text class="t" x="604" y="132" text-anchor="middle">Pinned context files</text>
+          <text class="d" x="594" y="154" text-anchor="middle">goal · constraints · decisions</text>
+          <text class="d strong" x="594" y="174" text-anchor="middle">never evicted · timestamped</text></g>
+        <g class="node new"><rect x="20" y="224" width="190" height="56" rx="10"/><text class="t" x="115" y="248" text-anchor="middle">Embedded history</text><text class="d" x="115" y="268" text-anchor="middle">all raw turns, vector + BM25</text></g>
+        <g class="node new"><rect x="20" y="330" width="190" height="56" rx="10"/><text class="t mono-t" x="115" y="354" text-anchor="middle">search_history tool</text><text class="d" x="115" y="374" text-anchor="middle">exact snippets, on demand</text></g>
+        <g class="node opt"><rect x="540" y="520" width="160" height="60" rx="10"/><text class="t" x="620" y="544" text-anchor="middle">Running summary</text><text class="d" x="620" y="564" text-anchor="middle">optional · legacy here</text></g>
+        <g class="node"><rect x="240" y="420" width="220" height="56" rx="10"/><text class="t" x="350" y="444" text-anchor="middle">Token budgeter</text><text class="d" x="350" y="464" text-anchor="middle">caps each part; pins protected</text></g>
+        <g class="node"><rect x="240" y="510" width="220" height="56" rx="10"/><text class="t" x="350" y="534" text-anchor="middle">Prompt assembler</text><text class="d" x="350" y="554" text-anchor="middle">fixed order, stable prefix</text></g>
+        <g class="node term"><rect x="240" y="600" width="220" height="56" rx="12"/><text class="t" x="350" y="633" text-anchor="middle">Model</text></g>
+      </svg>
+    </div>
+    <figcaption>Architecture of the pin + evict design. Red: pinned context files, always in the prompt and never evicted; the user pins and unpins them from the app side, the agent from the model side. Violet: LRU eviction into the embedded history and verbatim retrieval through <code>search_history</code>. Unpinned files age out into the same history. Dashed grey: the paper's running summary and compactor, optional and legacy in this design.</figcaption>
+  </figure>
+
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Components">
+    <table class="wide-cols">
+      <thead><tr><th scope="col">Component</th><th scope="col">Job</th><th scope="col">Design notes</th></tr></thead>
+      <tbody>
+        <tr><td>Window manager</td><td>Keeps the last N raw turns verbatim</td><td>Count turns or tokens. Never cut a turn in half or split a tool call from its result.</td></tr>
+        <tr class="row-legacy"><td>Compactor <span class="pill">optional · legacy here</span></td><td>Folds turns that leave the window into the running summary</td><td>Run in batches, not every turn. Use a cheap model and a fixed template. In the pin + evict design it is not needed: evicted turns go to the searchable history instead.</td></tr>
+        <tr class="row-pin"><td>Pinned state → <strong>pinned context files</strong></td><td>Small structured store of facts that must not be lost; never evicted</td><td>Goals, constraints, decisions, user preferences, open tasks. Overwrite on change, with a timestamp. Pinned and unpinned by the user and by the agent, under a pinning policy in the agent’s instructions.</td></tr>
+        <tr><td>Retrieval</td><td>Pulls old items relevant to the current message</td><td>Optional in the paper; central in the pin + evict design as the <code>search_history</code> tool (section 1b). Search over raw turns, summaries or facts. Place results near the end of the prompt.</td></tr>
+        <tr><td>Token budgeter</td><td>Gives each part a cap and trims by priority</td><td>Example order of protection: system, pinned, window, summary, retrieved.</td></tr>
+        <tr><td>Prompt assembler</td><td>Builds the final prompt in a fixed order</td><td>Static parts first, volatile parts last. This is what keeps the cache working.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <ol class="steps">
+    <li><strong>Receive</strong>The app hands over the new user message and the session id.</li>
+    <li><strong>Select</strong>Read the last N turns, the summary, the pinned state and any retrieved items.</li>
+    <li><strong>Budget</strong>Trim each part to its cap. Drop the lowest priority first.</li>
+    <li><strong>Assemble</strong>Build the prompt in fixed order and call the model.</li>
+    <li><strong>Record</strong>Store the raw turn in an archive. The archive is never sent whole, but nothing is lost.</li>
+    <li><strong>Compact <span class="pill">optional · legacy here</span></strong>When the window passes N plus a slack K, fold the oldest K turns into the summary and update pinned state. In the pin + evict design this step is replaced by: evict the oldest turns into the searchable history, and let the user or the agent update the pinned files.</li>
+  </ol>
+
+  <div class="callout new">
+    <p class="lead">In the author’s design, compaction becomes unnecessary.</p>
+    <p>The running summary is replaced by pinned context files plus the searchable history. Pinned files hold what must never be lost: the goal, the constraints, and the decisions with their reasons. Everything else is evicted verbatim and pulled back on demand. Both sides manage the pins. The user pins and unpins. The agent pins, unpins, and lets stale items age out into the history, where they stay recoverable. A pinning-policy line in the agent’s instructions sets how eager it is (see <a href="#pin-evict">Pin + evict</a>). The paper’s summary and compactor remain above for completeness, as an optional, legacy component.</p>
+  </div>
+
+  <div class="callout info">
+    <p class="lead">Keep the raw archive.</p>
+    <p>The window and summary are views, not storage. A full log lets you rebuild a summary, audit errors and replay sessions in evals.</p>
+  </div>
+</section>
+
+<!-- ================================================================ 1b -->
+<section class="prose" id="lossless" aria-labelledby="h-1b">
+  <h2 id="h-1b"><span class="sec-n">1b.</span>Lossless eviction: embedded, searchable history</h2>
+  <p class="lede">The window evicts in least-recently-used order, but eviction does not mean forgetting. A turn that falls out of the window is not thrown away, and it is not only squeezed into a summary. It goes into an index the model can search.</p>
+  <p>The full raw history is embedded into a vector index, optionally alongside a keyword (BM25) index for hybrid search, Elasticsearch-style. That index is exposed to the model as a tool, for example <code>search_history(query, k)</code>. When the model needs something that has left the window, such as an exact figure, a name, or the wording of an earlier instruction, it asks for it and gets the snippet back <strong>verbatim</strong>.</p>
+  <p>This beats anything a compaction summary can carry. A summary has to guess in advance what will matter later, and whatever it leaves out is gone from the model's view. Retrieval decides at the moment of need, against the actual question, from the original text. So the pinned files can stay small, and the running summary can go entirely. Pinned files are <em>a map, not the territory</em>: enough to orient the model and tell it what exists, with the territory one tool call away.</p>
+
+  <p class="code-label">Tool definition (example)</p>
+<pre><code>{
+  "name": "search_history",
+  "description": "Search this conversation's full raw history, including turns that have left the context window. Returns verbatim snippets with turn numbers and timestamps. Use it before guessing about anything said earlier.",
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "query": { "type": "string", "description": "What to look for: a question, keywords or a quoted phrase." },
+      "k":     { "type": "integer", "minimum": 1, "maximum": 10, "default": 3, "description": "How many snippets to return." }
+    },
+    "required": ["query"]
+  }
+}</code></pre>
+  <p class="code-label">A call and its result</p>
+<pre><code>→ search_history({"query": "deploy region we agreed on", "k": 2})
+← [{"turn": 14, "ts": "2026-12-01T10:42Z", "text": "OK, let's pin production to eu-central and keep staging in us-east."},
+   {"turn": 61, "ts": "2026-12-03T16:05Z", "text": "Reminder: the eu-central choice is because of the data-residency clause."}]</code></pre>
+
+  <h3>What it costs</h3>
+  <p>Nothing is free. A turn that needs retrieval costs <strong>one extra model call</strong> (the model reads its context, decides to search, then reads again with the result) plus <strong>R retrieved tokens</strong>, which are fresh on the call that receives them and cached for the rest of that turn's tool loop. The <a href="#see-it-run">interactive model</a> charges exactly that: on a share <var>f</var> of evicting turns the window side makes 2+k calls and reads (2+k)(W+U) + (1+k)R tokens. The baseline has everything already, so it sits idle on that extra call. With the defaults (f = 20%, R = 500 tokens, 200 turns) retrieval costs under two percentage points of the saving: tokens saved drop from 73.9% to 72.4%, dollars saved from 55.6% to 53.9%. It does not change the picture.</p>
+  <p>Embedding the archive also costs a little: one embedding per turn, written once. That is not modelled here, and at typical embedding prices it is small next to rereading context.</p>
+
+  <div class="callout new">
+    <p class="lead">Experience, not a benchmark.</p>
+    <p>The author runs this pattern, pinned context files plus embeddings over chat history searchable through tool calls, in his own production assistant, on a small, cheap model. That is operating experience, not a measured result. Recall quality depends on chunking, the embedding model, hybrid ranking and the model's willingness to call the tool. Arms E and F in <a href="#eval">section 6</a> are where it gets measured.</p>
+  </div>
+</section>
+
+<!-- ================================================================ 2 -->
+<section class="prose" id="grok" aria-labelledby="h-2">
+  <h2 id="h-2"><span class="sec-n">2.</span>Does it work for Grok?</h2>
+  <p>Yes in principle. The pattern needs only a chat API and a token counter, and Grok's API exposes both. Whether it helps Grok quality-wise is an open question that depends on your tasks, and <a href="#eval">section 6</a> is built to answer it.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Facts from xAI docs">
+    <table class="wide-cols">
+      <thead><tr><th scope="col">Fact from xAI docs</th><th scope="col">Value</th><th scope="col">Why it matters</th></tr></thead>
+      <tbody>
+        <tr><td>Context window, grok-4.7</td><td>500k tokens</td><td>Big enough that you rarely have to prune. The reason to prune is cost, latency and focus.</td></tr>
+        <tr><td>grok-4.7 price per 1M tokens</td><td>$2.00 in, $0.50 cached, $6.00 out</td><td>Cached input is 4× cheaper, so a cache-friendly layout matters.</td></tr>
+        <tr><td>grok-4.3 price per 1M tokens</td><td>$1.25 in, $0.20 cached, $2.50 out</td><td>A cheaper Grok arm for the evals.</td></tr>
+        <tr><td>Long-context rate</td><td>From 200k prompt tokens, all tokens in the request bill at higher rates</td><td>Chat rarely reaches it. Long agent loops can.</td></tr>
+        <tr><td>Cache controls</td><td><code>prompt_cache_key</code> (Responses API) or <code>x-grok-conv-id</code> (Chat Completions)</td><td>Without it you often pay full input price on a cold server.</td></tr>
+        <tr><td>Cache visibility</td><td><code>cached_tokens</code> in the usage object</td><td>You can measure cache hit rate directly.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Prices come from the xAI pricing pages as read on 4 December 2026 and can change. Check the pricing page before using any figure.</p>
+  <p>What is known about long-context behaviour is general, not Grok-specific: Chroma tested 18 models, including GPT-4.1, Claude 4, Gemini 2.5 and Qwen3, and found accuracy drops as input grows even on simple tasks. Grok was not in that list. Treat Grok as likely to show similar effects, and test it.</p>
+  <p>Unknowns, stated plainly: how Grok's accuracy changes with context length on your tasks, cache lifetime and eviction rules, and whether xAI offers server-side compaction. The 4.7 guide says long agent loops benefit from context compaction, but this paper did not verify a specific server-side feature, so it assumes none and builds compaction in the harness.</p>
+  <div class="callout warning">
+    <p class="lead">A tension to design for.</p>
+    <p>Grok's cache rewards an unchanged prefix. A window that slides every turn changes that prefix, so the window body is usually not a cache hit across turns. Section 3, using Kęstutis's framing, shows when that is still cheaper, and how tool loops change the maths.</p>
+  </div>
+</section>
+
+<!-- ================================================================ 3 -->
+<section class="prose" id="cost" aria-labelledby="h-3">
+  <h2 id="h-3"><span class="sec-n">3.</span>Token usage and cost</h2>
+  <p>With full history, each turn resends everything before it. If each turn adds <var>t</var> tokens and there are <var>n</var> turns, cumulative input tokens grow with the square of <var>n</var>. A fixed window caps the per-turn input, so token count grows linearly. Dollars do not follow that cut directly, because prompt caching changes the unit price of a reread. The cost model below is Kęstutis's framing.</p>
+
+  <h3>Why the window gives up cache hits</h3>
+  <p>Full history is append-only: the previous prompt is a prefix of the next one, so after the first turn almost all of H is a cached read. A rolling window drops the oldest turn and adds a new one, so the start of the window shifts. After the stable prefix S, the window body is a new string every turn and is effectively never cached across turns. You still pay the uncached input price for W, plus a cached read of S.</p>
+
+  <h3>When it still saves money</h3>
+  <p>The window wins once the cached-price cost of rereading the full stale history exceeds the uncached-price cost of the narrow window. The stable prefix and the new-turn tokens appear on both sides and cancel in the comparison. With a 4× cached discount, that is once history is longer than 4× the window.</p>
+  <div class="eq" role="math" aria-label="H times p cached equals W times p in, so H star equals W times p in over p cached">
+    <span class="eq-body"><var>H</var> · p<sub>cached</sub> = <var>W</var> · p<sub>in</sub><span class="sep"></span>so<span class="sep"></span><var>H</var>* = <var>W</var> · <span class="frac"><span>p<sub>in</sub></span><span>p<sub>cached</sub></span></span></span>
+    <span class="eq-num">(1)</span>
+  </div>
+
+  <h3>Symbols</h3>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Symbols">
+    <table>
+      <thead><tr><th scope="col">Symbol</th><th scope="col">Meaning</th></tr></thead>
+      <tbody>
+        <tr><td><var>S</var></td><td>Stable prefix: system prompt, tools, policies. Cached after the first request if unchanged.</td></tr>
+        <tr><td><var>H</var></td><td>Tokens in the prior full history (grows with the conversation).</td></tr>
+        <tr><td><var>W</var></td><td>Tokens in the rolling window (roughly fixed once the window is full).</td></tr>
+        <tr><td><var>U</var></td><td>Managed long-term context: running summary plus pinned facts. In the pin + evict design: the pinned context files only (no summary).</td></tr>
+        <tr><td><var>k</var></td><td>Tool calls per user turn. The model is invoked 1+k times for that turn.</td></tr>
+        <tr><td><var>t</var></td><td>Tokens added to history per user turn.</td></tr>
+        <tr><td><var>n</var></td><td>Number of user turns in the conversation.</td></tr>
+        <tr><td>p<sub>in</sub>, p<sub>cached</sub>, p<sub>out</sub></td><td>Price per token for uncached input, cached input, and output.</td></tr>
+        <tr><td><var>r</var></td><td>Discount ratio p<sub>in</sub> / p<sub>cached</sub>. Equal to 4 on grok-4.7, 10 in the generic 0.1× case.</td></tr>
+        <tr><td><var>f</var>, <var>R</var></td><td>Added for section 1b: share of evicting turns that call <code>search_history</code>, and tokens it returns.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>In the formulas, write W+U whenever a summary or pinned block is also sent. The worked examples set U = 0 so the figures are in units of W. Output tokens are assumed equal under both designs and are omitted. Cache entries may be evicted: xAI publishes no TTL and says entries can be dropped at any time under load or restarts; Anthropic's default cache lifetime is 5 minutes, with a 1-hour option. There is no published LRU policy to cite.</p>
+
+  <h3>Per-turn cost, with and without tool calls</h3>
+  <p>Each tool call in an agent loop resends the context, so the context-reread cost is multiplied by 1+k. The window is stable within a turn: later calls in the same loop only append the tool call and its result. xAI's caching docs state that the cacheable prefix includes messages up through tool results, which is the basis for the realistic variant. The pessimistic variant assumes the window is never cached, even inside the turn.</p>
+  <p>Full history, conversation already warm, context reread only:</p>
+  <div class="eq" role="math" aria-label="C full equals 1 plus k, times H, times p cached">
+    <span class="eq-body">C<sub>full</sub> = (1+<var>k</var>) · <var>H</var> · p<sub>cached</sub></span><span class="eq-num">(2)</span>
+  </div>
+  <p>Window, pessimistic, never cached:</p>
+  <div class="eq" role="math" aria-label="C window pessimistic equals 1 plus k, times W plus U, times p in">
+    <span class="eq-body">C<sub>win,pess</sub> = (1+<var>k</var>) · (<var>W</var>+<var>U</var>) · p<sub>in</sub></span><span class="eq-num">(3)</span>
+  </div>
+  <p>Window, realistic: uncached on the first call of the turn, cached on the next k calls:</p>
+  <div class="eq" role="math" aria-label="C window realistic equals W plus U times p in, plus k times W plus U times p cached">
+    <span class="eq-body">C<sub>win,real</sub> = (<var>W</var>+<var>U</var>) · p<sub>in</sub> + <var>k</var> · (<var>W</var>+<var>U</var>) · p<sub>cached</sub></span><span class="eq-num">(4)</span>
+  </div>
+
+  <h3>Breakeven H*</h3>
+  <p>Set C<sub>full</sub> equal to each window cost and solve for H. In the pessimistic case, 1+k cancels, so tool use does not change the breakeven; both sides scale the same. In the realistic case, full history pays a cached reread 1+k times, while the window pays the uncached price only once, so the window wins at a shorter history.</p>
+  <div class="eq" role="math" aria-label="Pessimistic: H star equals W plus U, times r">
+    <span class="eq-body">Pessimistic:<span class="sep"></span><var>H</var>* = (<var>W</var>+<var>U</var>) · <var>r</var></span><span class="eq-num">(5)</span>
+  </div>
+  <div class="eq" role="math" aria-label="Realistic: H star equals W plus U, times r plus k, over 1 plus k">
+    <span class="eq-body">Realistic:<span class="sep"></span><var>H</var>* = (<var>W</var>+<var>U</var>) · <span class="frac"><span><var>r</var> + <var>k</var></span><span>1 + <var>k</var></span></span></span><span class="eq-num">(6)</span>
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Breakeven table">
+    <table>
+      <caption>Breakeven history length H* in tokens, U = 0. Estimates from the formulas above.</caption>
+      <thead><tr><th scope="col">Case</th><th scope="col" class="num">k = 0</th><th scope="col" class="num">k = 3</th><th scope="col" class="num">k = 10</th></tr></thead>
+      <tbody>
+        <tr><td>Grok 4×, W = 3,000, pessimistic</td><td class="num">12,000</td><td class="num">12,000</td><td class="num">12,000</td></tr>
+        <tr><td>Grok 4×, W = 3,000, realistic</td><td class="num">12,000</td><td class="num">5,250</td><td class="num">3,818</td></tr>
+        <tr><td>Grok 4×, W = 8,000, pessimistic</td><td class="num">32,000</td><td class="num">32,000</td><td class="num">32,000</td></tr>
+        <tr><td>Grok 4×, W = 8,000, realistic</td><td class="num">32,000</td><td class="num">14,000</td><td class="num">10,182</td></tr>
+        <tr><td>10× discount, W = 3,000, pessimistic</td><td class="num">30,000</td><td class="num">30,000</td><td class="num">30,000</td></tr>
+        <tr><td>10× discount, W = 3,000, realistic</td><td class="num">30,000</td><td class="num">9,750</td><td class="num">5,455</td></tr>
+        <tr><td>10× discount, W = 8,000, pessimistic</td><td class="num">80,000</td><td class="num">80,000</td><td class="num">80,000</td></tr>
+        <tr><td>10× discount, W = 8,000, realistic</td><td class="num">80,000</td><td class="num">26,000</td><td class="num">14,545</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>If each turn adds t = 300 tokens, a Grok 8k window crosses H* at about turn 108 with no tools, or about turn 48 with k = 3 under the realistic variant.</p>
+
+  <h3>Worked examples</h3>
+  <p>Dollar figures below are estimates of the context-reread cost per user turn. S, new user tokens, new tool-result tokens and output are omitted because they are paid on both sides. Grok 4.7 list prices, as read on 4 December 2026, are $2.00 input and $0.50 cached per 1M tokens (<a href="https://docs.grok.com/developers/pricing">Grok pricing</a>). The 10× case uses $2.00 input and $0.20 cached, matching the usual Anthropic 0.1× cache-read multiplier on most Claude models (<a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude pricing</a>). Some current Claude models use 0.05× or 0.025×; those would move H* even earlier. Prices can change.</p>
+
+  <div class="worked" data-worked>
+    <div class="worked-controls">
+      <fieldset class="seg"><legend>Cache discount</legend><div class="seg-opts">
+        <input type="radio" name="we-price" id="we-p1" value="grok" checked><label for="we-p1">Grok 4×</label>
+        <input type="radio" name="we-price" id="we-p2" value="x10"><label for="we-p2">10× discount</label>
+      </div></fieldset>
+      <fieldset class="seg"><legend>Window</legend><div class="seg-opts">
+        <input type="radio" name="we-winKey" id="we-w1" value="3k"><label for="we-w1">W = 3k</label>
+        <input type="radio" name="we-winKey" id="we-w2" value="8k" checked><label for="we-w2">W = 8k</label>
+      </div></fieldset>
+      <fieldset class="seg"><legend>Variant</legend><div class="seg-opts">
+        <input type="radio" name="we-variant" id="we-v1" value="real" checked><label for="we-v1">Realistic, cached in-turn</label>
+        <input type="radio" name="we-variant" id="we-v2" value="pess"><label for="we-v2">Pessimistic, never cached</label>
+      </div></fieldset>
+      <fieldset class="seg"><legend>Tool calls</legend><div class="seg-opts">
+        <input type="radio" name="we-kKey" id="we-k0" value="0"><label for="we-k0">k = 0</label>
+        <input type="radio" name="we-kKey" id="we-k3" value="3" checked><label for="we-k3">k = 3</label>
+        <input type="radio" name="we-kKey" id="we-k10" value="10"><label for="we-k10">k = 10</label>
+      </div></fieldset>
+    </div>
+    <dl class="props" data-we-props aria-live="polite"></dl>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th scope="col">History H</th><th scope="col" class="num">Full history</th><th scope="col" class="num">Window</th><th scope="col" class="num">Saved</th></tr></thead>
+        <tbody data-we-rows></tbody>
+      </table>
+    </div>
+    <figure>
+      <div class="chart-legend">
+        <span class="lg"><i class="sw sw-line-base" aria-hidden="true"></i>Full history, cached reread</span>
+        <span class="lg"><i class="sw sw-line-win" aria-hidden="true"></i>Rolling window</span>
+        <span class="lg">$/turn against history length (tokens)</span>
+      </div>
+      <svg class="we-chart" data-we-chart role="img" viewBox="0 0 640 260"></svg>
+      <figcaption><span data-we-caption></span> Per-turn context-reread cost at the selected rates and variant.</figcaption>
+    </figure>
+  </div>
+  <p>On grok-4.7, prompts of 200k tokens or more bill at long-context rates ($4.00 input, $1.00 cached). The 200k row above uses short-context rates, so it understates the window's advantage: the full-history request would cross the threshold and the short window request would not. The percentage saved is unchanged if both sides were billed at the higher rates, because r stays 4.</p>
+
+  <h3>Cumulative cost over n turns</h3>
+  <p>Let history start at 0 and grow by t tokens each turn, so H at turn i is t·(i−1). Summing the per-turn costs gives a quadratic bill for full history and a linear bill for the window.</p>
+  <div class="eq" role="math" aria-label="C full of n equals p cached times 1 plus k times t times n times n minus 1 over 2">
+    <span class="eq-body">C<sub>full</sub>(<var>n</var>) = p<sub>cached</sub> · (1+<var>k</var>) · <var>t</var> · <span class="frac"><span><var>n</var>(<var>n</var>−1)</span><span>2</span></span></span><span class="eq-num">(7)</span>
+  </div>
+  <div class="eq" role="math" aria-label="C window pessimistic of n equals n times 1 plus k times W plus U times p in">
+    <span class="eq-body">C<sub>win,pess</sub>(<var>n</var>) = <var>n</var> · (1+<var>k</var>) · (<var>W</var>+<var>U</var>) · p<sub>in</sub></span><span class="eq-num">(8)</span>
+  </div>
+  <div class="eq" role="math" aria-label="C window realistic of n equals n times W plus U times p in plus k times p cached">
+    <span class="eq-body">C<sub>win,real</sub>(<var>n</var>) = <var>n</var> · (<var>W</var>+<var>U</var>) · (p<sub>in</sub> + <var>k</var> · p<sub>cached</sub>)</span><span class="eq-num">(9)</span>
+  </div>
+  <p>The early turns, while H is still below H*, cost more under the window. After that the window pulls ahead, and the gap widens with n because full-history cost keeps accelerating.</p>
+  <p class="note">In the interactive model the window is identical to the baseline until H first exceeds W, so its total is (7) up to that turn plus (8) or (9) for the remaining turns. The node tests check that this matches the simulation exactly.</p>
+
+  <h3>When the cache is cold</h3>
+  <p>If a cache entry has been evicted, after an idle gap or because of memory pressure, the next request pays p<sub>in</sub> for the whole prompt. Full history then pays uncached on H, and the window wins as soon as H is larger than W+U. Within a tight tool loop the later k calls often still hit the cache, because they follow immediately. In that mixed case the comparison is (S+H) · p<sub>in</sub> + k · (S+H) · p<sub>cached</sub> against the same formula with W+U in place of H, so the window is cheaper whenever the history is longer than the window. This strengthens the window case. See xAI's <a href="https://docs.grok.com/developers/advanced-api-usage/prompt-caching/best-practices">prompt-caching FAQ</a> and Anthropic's description of <a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">cache lifetime</a>.</p>
+  <p>A design variant, not used in the figures above, is to slide the window in chunks and append within each chunk so the prefix holds for several turns. That can recover some cross-turn cache on the window and would lower H* further. It is a mitigation, not the baseline Kęstutis is pointing at. Shorter prompts also cut latency, which is not priced here. Compaction calls add a small extra cost if you maintain a summary.</p>
+</section>
+
+<!-- ================================================================ 4 -->
+<section class="prose" id="hallucinations" aria-labelledby="h-4">
+  <h2 id="h-4"><span class="sec-n">4.</span>Hallucinations</h2>
+  <p>Less context is not automatically more accurate. The case for it rests on three mechanisms, each with partial evidence. The case against it is the loss of detail.</p>
+  <div class="proscons">
+    <div class="pro">
+      <h4>Mechanisms that should reduce errors</h4>
+      <ul>
+        <li>Fewer distractors. Chroma reports accuracy falling as input grows, and more so with distractors and low similarity between question and answer.</li>
+        <li>Better position of key facts. Liu et al. found models use information at the start and end of long inputs best and the middle worst. Pinned state and a short window keep key facts near the edges.</li>
+        <li>No stale or contradicting turns. Old versions of a decision drop out of the window, and the pinned store holds only the current one.</li>
+        <li>Explicit state. A named current value is easier to use than one inferred from 50 turns of chat.</li>
+      </ul>
+    </div>
+    <div class="con">
+      <h4>Mechanisms that can add errors</h4>
+      <ul>
+        <li>Summary drift. A summary of a summary can lose or distort facts, and errors compound over many rounds.</li>
+        <li>Dropped details. If a needed fact is not in the window, summary, pinned store or retrieval, the model may fill the gap with a guess.</li>
+        <li>A confident wrong summary is read as truth, with no raw text to contradict it.</li>
+        <li>Pinned state can go stale if the extractor misses an update.</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note">In the pin + evict design, the first and third risks in the right-hand column mostly fall away, because nothing is summarized: the pinned files are written deliberately and the raw turns stay verbatim. "Dropped details" becomes a retrieval question (does the model search when it should?), and "pinned state goes stale" remains. Both are measurable in <a href="#eval">section 6</a>.</p>
+  <p>Chroma's report includes a conversational test on LongMemEval. It compared a focused input of only the relevant parts with the full input of about 113k tokens, and reported the focused input did better. That supports the idea that giving the model less, but the right less, helps. It does not show that a summary or window reaches that quality, because there the relevant parts were handpicked.</p>
+  <p>Why small cheap models may gain most is a hypothesis: they plausibly use long input less reliably, so a short curated prompt removes more of their weakness. Nothing here proves it. The arms in section 6 are set up to test it by running the same design across cheap, Grok and frontier models.</p>
+  <div class="callout warning">
+    <p class="lead">Mitigations for the risks.</p>
+    <p>Summarize from raw turns plus the old summary, never from a summary alone. Keep the raw archive. Use a fixed summary template with fields. Store facts as key, value and date, and overwrite on change. Give the model a tool or a retrieval path to look up old turns (<a href="#lossless">section 1b</a>), and instruct it to say it does not know when a fact is missing.</p>
+  </div>
+</section>
+
+<!-- ================================================================ 5 -->
+<section class="prose" id="tradeoffs" aria-labelledby="h-5">
+  <h2 id="h-5"><span class="sec-n">5.</span>Trade-offs and comparison</h2>
+  <p>This is established practice in parts. The claim is not that it is new. The claim is that the combination, run as one disciplined layer with a budget and a cache-friendly layout, is under-used and pays off, especially on small models that cannot be rescued by throwing context at them.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Comparison with other approaches">
+    <table class="wide-cols">
+      <thead><tr><th scope="col">Approach</th><th scope="col">What it does</th><th scope="col">Weak spot</th><th scope="col">Relation to this design</th></tr></thead>
+      <tbody>
+        <tr><td>Raw full history</td><td>Resend everything</td><td>Cost grows fast, context rot, hits limits</td><td>The baseline</td></tr>
+        <tr><td>Summary buffer (LangChain ConversationSummaryBufferMemory)</td><td>Keeps recent messages up to a token limit and summarizes older ones</td><td>Summary only, no pinned facts or budgeting. Now deprecated in LangChain</td><td>A subset of this design</td></tr>
+        <tr><td>RAG or vector memory</td><td>Retrieves old items by similarity</td><td>Misses items that do not match the query, weak on state and time</td><td>Optional component here; see 1b for hybrid search over the raw history</td></tr>
+        <tr><td>MemGPT or Letta</td><td>The model pages memory in and out through function calls</td><td>Relies on the model managing itself, which small models may do badly</td><td>Harness-driven instead of model-driven, so it is more predictable</td></tr>
+        <tr><td>Prompt caching</td><td>Discounts a repeated prefix</td><td>Cuts price, not context size or rot</td><td>Complementary, and shapes the layout</td></tr>
+        <tr><td>Provider compaction (Anthropic, OpenAI)</td><td>Server summarizes at a token threshold</td><td>Provider-specific, OpenAI's output is opaque and encrypted, thresholds are large</td><td>Same idea, but you control content and cadence</td></tr>
+        <tr><td>Context editing (Anthropic)</td><td>Clears old tool results and thinking blocks</td><td>Targets tool-heavy loops, not chat memory</td><td>A narrow cousin</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Provider features are real and documented: Anthropic offers server-side compaction at a token threshold with a 50k minimum, tool-result clearing and a client-side memory tool; OpenAI offers server-side compaction through <code>compact_threshold</code>, with a minimum of 1,000 tokens. Their thresholds are written for long runs, not for keeping a cheap model's prompt short. A harness-level layer works with any model and shows you what the model sees.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Failure modes">
+    <table class="wide-cols">
+      <thead><tr><th scope="col">Failure mode</th><th scope="col">Symptom</th><th scope="col">Guard</th></tr></thead>
+      <tbody>
+        <tr><td>Summary drift</td><td>Facts slowly change or vanish</td><td>Re-summarize from raw plus old summary, spot-check, cap rounds</td></tr>
+        <tr><td>Window too small</td><td>Model forgets the last instruction</td><td>Tune N on evals, pin instructions</td></tr>
+        <tr><td>Cache breakage</td><td>Cost does not fall as expected</td><td>Measure hits, model both the pessimistic and realistic cases, optionally chunk the window</td></tr>
+        <tr><td>Extractor misses an update</td><td>Stale pinned fact beats the user</td><td>User message wins, timestamp every fact</td></tr>
+        <tr><td>Compactor cost and delay</td><td>Savings eaten, slow turns</td><td>Batch, cheap model, run after reply</td></tr>
+        <tr><td>Hidden state</td><td>Hard to debug</td><td>Log the exact prompt per turn, keep archive</td></tr>
+        <tr><td>Sensitive data in summaries</td><td>Private content persists longer</td><td>Retention rules, redaction</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<!-- ================================================================ 6 -->
+<section class="prose" id="eval" aria-labelledby="h-6">
+  <h2 id="h-6"><span class="sec-n">6.</span>Eval plan</h2>
+  <p>Goal: find out whether the layer cuts tokens and cost without losing accuracy, and whether it reduces hallucinations on small models.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Datasets">
+    <table class="wide-cols">
+      <thead><tr><th scope="col">Dataset</th><th scope="col">Use</th><th scope="col">Note</th></tr></thead>
+      <tbody>
+        <tr><td>LongMemEval</td><td>Main test: 500 questions on extraction, multi-session reasoning, knowledge updates, temporal reasoning, abstention</td><td>The S setting is about 115k tokens per history, M about 1.5M. Knowledge updates and abstention test pinned state and honesty directly.</td></tr>
+        <tr><td>LoCoMo</td><td>Very long dialogues, about 300 turns and 9k tokens on average</td><td>Short for modern windows, but good for window sizes below the conversation length.</td></tr>
+        <tr><td>Multi-Session Chat (MSC)</td><td>Persona consistency over sessions</td><td>An older, lighter test.</td></tr>
+        <tr><td>Synthetic needles and state tracking</td><td>Plant facts, change them, ask later, vary the distance</td><td>Gives exact control over how far back a fact sits.</td></tr>
+        <tr><td>Replayed real transcripts</td><td>Your own chats, with questions drawn from them</td><td>The most relevant test. Remove private data first.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Eval arms">
+    <table>
+      <thead><tr><th scope="col">Arm</th><th scope="col">Window</th><th scope="col">Summary</th><th scope="col">Pinned</th><th scope="col">Retrieval</th></tr></thead>
+      <tbody>
+        <tr><td>A. Full history</td><td>all</td><td>no</td><td>no</td><td>no</td></tr>
+        <tr><td>B. Window only</td><td>N turns</td><td>no</td><td>no</td><td>no</td></tr>
+        <tr><td>C. Window plus summary</td><td>N turns</td><td>yes</td><td>no</td><td>no</td></tr>
+        <tr><td>D. Window, summary, pinned facts</td><td>N turns</td><td>yes</td><td>yes</td><td>no</td></tr>
+        <tr><td>E. D plus retrieval</td><td>N turns</td><td>yes</td><td>yes</td><td>yes</td></tr>
+        <tr class="row-pin"><td>F. Pin + evict (added): pinned files plus <code>search_history</code>, no summary</td><td>N turns</td><td>no</td><td>yes</td><td>yes</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Run every arm on at least three models: a cheap one such as Gemini Flash Lite, a Grok model (for example grok-4.3 and grok-4.7), and a frontier model. Use the same compactor model across arms so only the design varies.</p>
+  <p>Arm F tests the core claim directly: if pin + evict matches arm D or E on accuracy and early-fact recall without any compaction calls, compaction is unnecessary for that workload. Log every pin and unpin, and record whether the user or the agent made it.</p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="Metrics">
+    <table>
+      <thead><tr><th scope="col">Metric</th><th scope="col">How</th></tr></thead>
+      <tbody>
+        <tr><td>Task accuracy</td><td>Benchmark scorer or judge</td></tr>
+        <tr><td>Hallucination rate</td><td>Judge model checks each answer against the raw archive, plus human review of a sample</td></tr>
+        <tr><td>Early-fact recall</td><td>Questions about facts that left the window, by distance</td></tr>
+        <tr><td>Abstention</td><td>Does the model say it does not know when it should</td></tr>
+        <tr><td>Tokens in and out</td><td>From provider usage fields, summarizer calls included</td></tr>
+        <tr><td>Cost and latency</td><td>Per turn and per session</td></tr>
+        <tr><td>Cache hit rate</td><td><code>cached_tokens</code> over input tokens</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p>Ablations: window size N across 4, 8, 16 and 32 turns. Summary cadence of every turn, every 5 and every 10 turns. Summary size cap. Compactor model, cheap against strong. Summarize from raw or from the previous summary only, to expose drift. Repeat each condition with several seeds and report intervals, not single runs.</p>
+  <p>Proposed success criteria, to be agreed before running (<strong>targets, not results</strong>):</p>
+  <ul>
+    <li>Arm D or E within 2 points of arm A on accuracy for each model (and arm F, for the no-compaction claim).</li>
+    <li>Fewer hallucinations than arm A on the cheap model, outside the confidence interval.</li>
+    <li>At least 50% fewer input tokens at 100 or more turns.</li>
+    <li>Dollar cost below full history once H exceeds the modelled H*, under both the realistic in-turn cache case and the pessimistic never-cached-window case.</li>
+    <li>No growth in error rate with conversation length beyond what arm A shows.</li>
+  </ul>
+  <p>If arm B already matches arm A on your real transcripts, the extra machinery is not needed for that workload. Report that outcome too.</p>
+  <p class="code-label">Per-turn log record</p>
+<pre><code>per turn log record
+session_id, turn, arm, model
+prompt_parts_tokens: system, pinned, summary, window, retrieved, user
+input_tokens, cached_tokens, output_tokens, latency_ms
+compaction: ran?, in_tokens, out_tokens          (arms C–E only)
+pins: pinned_files, pinned_tokens, pin/unpin events (by user | agent)
+retrieval: called?, query, k, returned_tokens
+answer, judge_label, gold_answer</code></pre>
+</section>
+
+<!-- ================================================================ SOURCES -->
+<section class="prose" id="sources" aria-labelledby="h-src">
+  <h2 id="h-src">Sources</h2>
+  <ul class="sources">
+    <li><a href="https://docs.grok.com/developers/pricing">Grok API pricing<span class="site">docs.grok.com</span></a></li>
+    <li><a href="https://docs.x.ai/developers/grok-4-7">Grok 4.7 developer guide<span class="site">docs.x.ai</span></a></li>
+    <li><a href="https://docs.grok.com/developers/advanced-api-usage/prompt-caching/usage-and-pricing">Prompt caching: usage and pricing<span class="site">docs.grok.com</span></a></li>
+    <li><a href="https://docs.x.ai/developers/advanced-api-usage/prompt-caching/how-it-works">Prompt caching: how it works<span class="site">docs.x.ai</span></a></li>
+    <li><a href="https://docs.grok.com/developers/advanced-api-usage/prompt-caching/best-practices">Prompt caching: best practices and FAQ<span class="site">docs.grok.com</span></a></li>
+    <li><a href="https://platform.claude.com/docs/en/about-claude/pricing">Claude API pricing, including cache reads<span class="site">platform.claude.com</span></a></li>
+    <li><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Claude prompt caching, including cache lifetime<span class="site">platform.claude.com</span></a></li>
+    <li><a href="https://arxiv.org/abs/2307.03172">Lost in the Middle: How Language Models Use Long Contexts (Liu et al., 2023)<span class="site">arxiv.org</span></a></li>
+    <li><a href="https://www.trychroma.com/research/context-rot">Context Rot: How Increasing Input Tokens Impacts LLM Performance<span class="site">Chroma</span></a></li>
+    <li><a href="https://arxiv.org/abs/2410.10813">LongMemEval: Benchmarking Chat Assistants on Long-Term Interactive Memory<span class="site">arxiv.org</span></a></li>
+    <li><a href="https://arxiv.org/abs/2402.17753">Evaluating Very Long-Term Conversational Memory of LLM Agents (LoCoMo)<span class="site">arxiv.org</span></a></li>
+    <li><a href="https://arxiv.org/abs/2107.07567">Beyond Goldfish Memory: Long-Term Open-Domain Conversation (MSC)<span class="site">arxiv.org</span></a></li>
+    <li><a href="https://arxiv.org/abs/2310.08560">MemGPT: Towards LLMs as Operating Systems<span class="site">arxiv.org</span></a></li>
+    <li><a href="https://reference.langchain.com/python/langchain-classic/memory/summary_buffer/ConversationSummaryBufferMemory">ConversationSummaryBufferMemory<span class="site">LangChain reference</span></a></li>
+    <li><a href="https://platform.claude.com/docs/en/build-with-claude/compaction-threshold">Compaction at a token threshold<span class="site">Anthropic docs</span></a></li>
+    <li><a href="https://platform.claude.com/docs/en/build-with-claude/context-editing">Context editing<span class="site">Anthropic docs</span></a></li>
+    <li><a href="https://platform.claude.com/docs/en/agents-and-tools/tool-use/memory-tool">Memory tool<span class="site">Anthropic docs</span></a></li>
+    <li><a href="https://developers.openai.com/api/docs/guides/compaction">Compaction<span class="site">OpenAI docs</span></a></li>
+  </ul>
+</section>
+
+</div>
+</article>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <p>© 2026 Kęstutis Januškevičius · <a href="https://x.com/infohata">@infohata</a> · <a href="https://github.com/infohata">github.com/infohata</a></p>
+    <p>Text: <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · Code: <a href="https://github.com/infohata/rolling-context-manager/blob/main/LICENSE">MIT</a> · <a href="https://github.com/infohata/rolling-context-manager">Source</a></p>
+  </div>
+</footer>
+</body>
+</html>
