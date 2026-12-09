@@ -1,0 +1,7 @@
+google-genai==3.8.0
+tiktoken
+numpy
+pyyaml
+rank-bm25
+# ContextBench (Apache-2.0), pinned to the revision GrepMem uses; installed, not vendored
+contextbench @ git+https://github.com/RulinShao/ContextBench@fb533c18c78a82d3f1b2047a9c1700735cf829ae

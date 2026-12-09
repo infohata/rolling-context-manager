@@ -1,0 +1,9 @@
+# virtualenv, raw runs, caches
+.venv/
+runs/
+__pycache__/
+*.sqlite
+# credentials: never commit service-account keys or any JSON key material
+*.json
+secrets/
+.env

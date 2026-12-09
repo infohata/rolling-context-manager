@@ -1,0 +1,95 @@
+task,seed,variant,accuracy,calls,input_tokens,cached_tokens,output_tokens,cost_usd,recall_calls,pin_calls,compactions,terminated_by,model
+kv_store R1000,42,full_trunc,0.0,22,409825,301182,695,0.0434,0,0,0,stream_exhausted,gemini-3.5-flash-lite
+kv_store R1000,42,summary_grep,1.0,35,796285,611806,1191,0.0767,12,0,1,stream_exhausted,gemini-3.5-flash-lite
+kv_store R1000,42,pin_lru,0.25,32,633188,321777,2076,0.1083,0,10,0,submit,gemini-3.5-flash-lite
+kv_store R1000,42,pin_lru_grep,1.0,41,830372,722407,1724,0.0584,19,0,0,submit,gemini-3.5-flash-lite
+kv_store R1000,42,pin_lru_sem,0.5833333333333334,96,2211218,1686191,2987,0.2156,70,0,0,stream_exhausted,gemini-3.5-flash-lite
+kv_store R1000,42,pin_lru_hybrid,0.9166666666666666,45,929124,575252,1437,0.127,13,9,0,submit,gemini-3.5-flash-lite
+kv_store R2000,42,full_trunc,0.0,32,622240,392998,582,0.082,0,0,0,stream_exhausted,gemini-3.5-flash-lite
+kv_store R2000,42,summary_grep,0.9166666666666666,44,926772,716207,1505,0.0884,9,0,3,stream_exhausted,gemini-3.5-flash-lite
+kv_store R2000,42,pin_lru,0.25,39,840440,476683,953,0.1258,0,7,0,submit,gemini-3.5-flash-lite
+kv_store R2000,42,pin_lru_grep,0.9166666666666666,56,1005717,603214,1673,0.143,14,10,0,stream_exhausted,gemini-3.5-flash-lite
+kv_store R2000,42,pin_lru_sem,0.4166666666666667,104,2303021,1349228,3373,0.335,51,18,0,submit,gemini-3.5-flash-lite
+kv_store R2000,42,pin_lru_hybrid,1.0,77,1518984,693376,2408,0.2745,13,31,0,submit,gemini-3.5-flash-lite
+log_triage L1600,42,full_trunc,0.0,128,3474790,3126664,5230,0.2113,0,0,0,stream_exhausted,gemini-3.5-flash-lite
+log_triage L1600,42,summary_grep,1.0,143,2779016,2401683,6395,0.2012,13,0,2,submit,gemini-3.5-flash-lite
+log_triage L1600,42,pin_lru_grep,1.0,151,3883695,3290299,1979,0.2817,15,9,0,stream_exhausted,gemini-3.5-flash-lite
+log_triage L1600,42,pin_lru_sem,0.25,411,11054124,4256937,10665,2.1935,62,219,0,submit,gemini-3.5-flash-lite
+longmemeval,8a137a7f,full_trunc,0.0,1,27503,0,627,0.0098,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,311778f1,full_trunc,0.0,1,22763,0,390,0.0078,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,c5e8278d,full_trunc,0.0,1,21174,0,811,0.0084,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,caf9ead2,full_trunc,0.0,1,27791,0,306,0.0091,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,51b23612,full_trunc,1.0,1,26012,0,408,0.0088,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,e3fc4d6e,full_trunc,0.0,1,20218,0,415,0.0071,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,3249768e,full_trunc,0.0,1,28240,0,1281,0.0117,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,eaca4986,full_trunc,1.0,1,27624,0,486,0.0095,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,b01defab,full_trunc,1.0,1,29168,0,356,0.0096,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,9bbe84a2,full_trunc,0.0,1,27660,0,835,0.0104,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,5831f84d,full_trunc,0.0,1,26891,0,546,0.0094,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,c4ea545c,full_trunc,0.0,1,29075,0,701,0.0105,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,e6041065,full_trunc,0.0,1,28223,0,453,0.0096,0,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,2e6d26dc,full_trunc,0.0,1,25855,0,147,0.0081,0,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,9d25d4e0,full_trunc,0.0,1,27083,0,754,0.01,0,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,bb7c3b45,full_trunc,0.0,1,26871,0,660,0.0097,0,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,8a137a7f,summary_grep,1.0,5,135049,20070,8056,0.0552,1,0,3,single-session-user,gemini-3.5-flash-lite
+longmemeval,c5e8278d,summary_grep,1.0,4,112519,0,6334,0.0496,0,0,3,single-session-user,gemini-3.5-flash-lite
+longmemeval,311778f1,summary_grep,1.0,5,135936,19963,6588,0.0519,1,0,3,single-session-user,gemini-3.5-flash-lite
+longmemeval,caf9ead2,summary_grep,0.0,5,135869,21910,7824,0.0544,1,0,3,single-session-user,gemini-3.5-flash-lite
+longmemeval,51b23612,summary_grep,1.0,4,110843,0,8459,0.0544,0,0,3,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,e3fc4d6e,summary_grep,1.0,4,110862,0,7062,0.0509,0,0,3,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,3249768e,summary_grep,0.0,6,162917,40151,6681,0.0547,2,0,3,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,eaca4986,summary_grep,0.0,10,253950,133944,5285,0.0532,6,0,3,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,b01defab,summary_grep,1.0,4,114789,0,8183,0.0549,0,0,3,knowledge-update,gemini-3.5-flash-lite
+longmemeval,9bbe84a2,summary_grep,1.0,5,135753,0,8076,0.0609,1,0,3,knowledge-update,gemini-3.5-flash-lite
+longmemeval,5831f84d,summary_grep,1.0,6,157109,41958,7333,0.0541,2,0,3,knowledge-update,gemini-3.5-flash-lite
+longmemeval,e6041065,summary_grep,1.0,5,135074,19932,7346,0.0535,1,0,3,multi-session,gemini-3.5-flash-lite
+longmemeval,2e6d26dc,summary_grep,0.0,4,111727,0,7872,0.0532,0,0,3,multi-session,gemini-3.5-flash-lite
+longmemeval,9d25d4e0,summary_grep,0.0,9,240674,119742,7895,0.0596,5,0,3,multi-session,gemini-3.5-flash-lite
+longmemeval,8a137a7f,pin_lru,0.0,1,26835,0,568,0.0095,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,311778f1,pin_lru,0.0,1,22998,0,276,0.0076,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,c5e8278d,pin_lru,1.0,1,29683,0,176,0.0093,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,caf9ead2,pin_lru,0.0,1,27330,0,274,0.0089,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,51b23612,pin_lru,1.0,1,24534,0,248,0.008,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,e3fc4d6e,pin_lru,1.0,1,27141,0,441,0.0092,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,3249768e,pin_lru,0.0,1,29653,0,1215,0.0119,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,eaca4986,pin_lru,1.0,1,29017,0,459,0.0099,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,b01defab,pin_lru,1.0,1,20688,0,214,0.0067,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,9bbe84a2,pin_lru,0.0,1,28145,0,643,0.0101,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,5831f84d,pin_lru,0.0,1,24906,0,464,0.0086,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,c4ea545c,pin_lru,0.0,1,27790,0,693,0.0101,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,e6041065,pin_lru,0.0,1,28005,0,516,0.0097,0,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,2e6d26dc,pin_lru,0.0,1,26090,0,409,0.0088,0,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,9d25d4e0,pin_lru,0.0,1,29037,0,471,0.0099,0,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,8a137a7f,pin_lru_grep,1.0,2,55230,24004,177,0.0105,1,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,311778f1,pin_lru_grep,0.0,3,71638,43783,300,0.0104,2,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,c5e8278d,pin_lru_grep,1.0,1,29793,0,163,0.0093,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,caf9ead2,pin_lru_grep,1.0,2,56571,25892,274,0.0107,1,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,51b23612,pin_lru_grep,1.0,1,24644,0,279,0.0081,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,e3fc4d6e,pin_lru_grep,1.0,2,55513,25790,268,0.0104,1,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,3249768e,pin_lru_grep,1.0,3,81442,28042,175,0.0173,2,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,eaca4986,pin_lru_grep,1.0,1,27919,0,458,0.0095,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,b01defab,pin_lru_grep,1.0,1,20798,0,271,0.0069,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,9bbe84a2,pin_lru_grep,0.0,3,77843,26038,311,0.0171,2,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,5831f84d,pin_lru_grep,1.0,3,76571,43871,462,0.0123,2,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,e6041065,pin_lru_grep,0.0,4,114808,55659,553,0.0208,3,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,2e6d26dc,pin_lru_grep,0.0,2,53774,25952,454,0.0103,1,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,9d25d4e0,pin_lru_grep,0.0,6,146579,65773,613,0.0277,5,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,8a137a7f,pin_lru_sem,1.0,2,54743,0,116,0.0167,1,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,c5e8278d,pin_lru_sem,1.0,1,29763,0,228,0.0095,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,51b23612,pin_lru_sem,1.0,1,24614,0,403,0.0084,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,e3fc4d6e,pin_lru_sem,1.0,2,55399,25804,266,0.0103,1,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,eaca4986,pin_lru_sem,1.0,1,27889,0,385,0.0093,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,b01defab,pin_lru_sem,1.0,1,20768,0,233,0.0068,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,c4ea545c,pin_lru_sem,0.0,4,115231,107653,601,0.007,3,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,e6041065,pin_lru_sem,0.0,2,56850,27872,157,0.0099,1,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,2e6d26dc,pin_lru_sem,0.0,2,53266,25958,521,0.0103,1,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,9d25d4e0,pin_lru_sem,0.0,6,140101,83610,696,0.0212,5,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,8a137a7f,pin_lru_hybrid,1.0,2,54807,26013,150,0.0098,1,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,c5e8278d,pin_lru_hybrid,1.0,1,29765,0,126,0.0092,0,0,0,single-session-user,gemini-3.5-flash-lite
+longmemeval,51b23612,pin_lru_hybrid,1.0,1,24616,0,350,0.0083,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,eaca4986,pin_lru_hybrid,1.0,1,27891,0,448,0.0095,0,0,0,single-session-assistant,gemini-3.5-flash-lite
+longmemeval,b01defab,pin_lru_hybrid,1.0,1,20770,0,285,0.0069,0,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,c4ea545c,pin_lru_hybrid,0.0,4,101155,75753,625,0.0115,3,0,0,knowledge-update,gemini-3.5-flash-lite
+longmemeval,e6041065,pin_lru_hybrid,1.0,2,57260,27883,316,0.0104,1,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,2e6d26dc,pin_lru_hybrid,1.0,2,53249,25957,510,0.0102,1,0,0,multi-session,gemini-3.5-flash-lite
+longmemeval,9d25d4e0,pin_lru_hybrid,0.0,4,93478,39812,652,0.0189,3,0,0,multi-session,gemini-3.5-flash-lite
