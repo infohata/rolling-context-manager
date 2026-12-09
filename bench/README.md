@@ -114,7 +114,7 @@ Per-run rows are in `results/results.csv` and the generated tables are in `resul
 
 | Bucket | USD |
 |---|---:|
-| ContextBench runs reported above (incl. the two stopped runs, $5.59) | 10.17 |
+| ContextBench runs reported above (incl. the two stopped runs, $5.59) | 10.18 |
 | ContextBench pilot (KV R1000, 12-query subset, discarded) | 0.13 |
 | LongMemEval (generation, judge and embeddings) | 2.56 |
 | **Total** | **12.87** |
