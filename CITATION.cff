@@ -1,0 +1,28 @@
+cff-version: 1.2.0
+message: "If you use or build on this design, please cite it as below."
+title: "Rolling context manager: pin what matters, evict the rest, never compact"
+type: software
+version: 0.1.0
+date-released: 2026-12-09
+authors:
+  - family-names: "Januškevičius"
+    given-names: "Kęstutis"
+    alias: "infohata"
+url: "https://infohata.github.io/rolling-context-manager/"
+repository-code: "https://github.com/infohata/rolling-context-manager"
+license:
+  - MIT
+  - CC-BY-4.0
+keywords:
+  - LLM agents
+  - context management
+  - prompt caching
+  - memory
+  - compaction
+abstract: >-
+  A concept paper and interactive model for long-running LLM agents:
+  pinned context files that are never evicted, a rolling window that is
+  LRU-evicted, and no compaction. Includes a prompt-cache breakeven model of
+  when a rolling window is cheaper than a cached full history. A rough model,
+  not a benchmark.
+# doi: 10.5281/zenodo.XXXXXXX   (add after the first Zenodo release)
