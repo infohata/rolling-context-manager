@@ -36,7 +36,7 @@ def main():
     for (task, level, seed, v) in sorted(cb, key=lambda k: (k[0], int(k[1][1:]), k[2], VARIANTS.index(k[3]))):
         r = cb[(task, level, seed, v)]
         if r.get("error"):
-            md.append(f"| {task} {level} | {v} | error | | | | | |")
+            md.append(f"| {task} {level} | {v} | not completed (stopped, see README) | | | | | |")
             continue
         rw = r.get("rewards") or {}
         split = f"{rw.get('reward_lookup', 0):.2f} / {rw.get('reward_count', 0):.2f}" if task == "log_triage" else ""
@@ -79,7 +79,7 @@ def main():
     led = [json.loads(l) for l in (RUNS / "ledger.jsonl").read_text().splitlines() if l.strip()]
     emb_by = defaultdict(float)
     for x in led:
-        if x["kind"] == "embed" and x.get("run") in ("main", "lme"):
+        if x["kind"] == "embed" and x.get("run") in ("main", "lme", "pilot2"):
             emb_by[(x.get("task"), x.get("level"))] += x["cost"]
     md.append("\nEmbedding spend (gemini-embedding-2-preview, estimated from characters; one disk cache is shared by "
               "the semantic and hybrid variants, so it is listed per task, not per variant): " +
