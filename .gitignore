@@ -1,0 +1,6 @@
+# benchmark: never commit credentials, venvs or raw runs
+*credentials*.json
+*service-account*.json
+vertex-*.json
+bench/.venv/
+bench/runs/
