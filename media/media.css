@@ -53,3 +53,5 @@ h1 em { font-style: normal; color: var(--v-pin); }
 .endcard .num.usd b { color: #5fd3a6; }
 .endcard .cap { color: var(--ink-2); font-weight: 600; }
 .foot { position: absolute; color: var(--muted); font-weight: 600; white-space: nowrap; }
+
+.lab small { display: block; margin-top: .22em; font-size: .54em; font-weight: 500; line-height: 1.15; letter-spacing: .01em; color: var(--muted, #9a9a94); opacity: .95; }
